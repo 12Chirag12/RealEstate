@@ -1,0 +1,507 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Aranya Residences — Futuristic 3D Spatial Twin &amp; Client Showcase</title>
+  <meta name="description" content="Interactive real-time 3D digital twin and futuristic property showcase for Aranya Residences, Tower A, Palghar, Maharashtra.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@400;600;700&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <a href="#main-content" class="skip-link visually-hidden">Skip to main content</a>
+  <div class="scroll-progress" aria-hidden="true"></div>
+
+  <header class="site-header">
+    <div class="nav-inner">
+      <a href="#spatial-twin" class="brand-lockup" aria-label="Aranya Residences Spatial Twin Home">
+        <svg class="brand-logo" viewBox="0 0 46 52" aria-hidden="true">
+          <path d="M2 48 22 3 43 48H2ZM10 48 22 20 35 48M17 48l5-12 6 12M22 3v33M2 48l20-12 21 12"/>
+        </svg>
+        <div class="brand-text">
+          <span class="brand-name">Aranya</span>
+          <span class="brand-tag">Spatial Twin // Demo</span>
+        </div>
+      </a>
+
+      <nav id="primary-nav" class="primary-nav" aria-label="Primary">
+        <ul>
+          <li><a href="#spatial-twin">3D Twin</a></li>
+          <li><a href="#capabilities">Studio Engine</a></li>
+          <li><a href="#residences">Residences</a></li>
+          <li><a href="#telemetry">Telemetry</a></li>
+          <li><a href="#roi-studio">ROI Studio</a></li>
+          <li><a href="#book-demo">Client Brief</a></li>
+        </ul>
+      </nav>
+
+      <div class="header-actions">
+        <button type="button" id="theme-toggle" class="btn btn-glass" aria-pressed="false" aria-label="Switch color theme">
+          <span>Daylight</span>
+        </button>
+        <button type="button" id="pitch-mode-btn" class="btn btn-primary">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3 20 12 5 21Z" fill="currentColor"/></svg>
+          <span>Client Pitch</span>
+        </button>
+        <button type="button" id="mobile-menu-btn" class="btn btn-glass btn-icon mobile-menu-btn" aria-expanded="false" aria-controls="primary-nav" aria-label="Toggle navigation menu">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main id="main-content" tabindex="-1">
+    <!-- SECTION 1: HERO + INTERACTIVE 3D SPATIAL TWIN -->
+    <section id="spatial-twin" class="twin-hero">
+      <div class="container">
+        <div class="hero-banner">
+          <div class="hero-copy">
+            <div class="live-chip">
+              <span class="live-dot" aria-hidden="true"></span>
+              <span>Live Real-Time 3D Engine · Zero External WebGL Bloat</span>
+            </div>
+            <h1 class="hero-title">Aranya Residences, <span>Reimagined in 3D</span></h1>
+            <p class="hero-subtitle">
+              A complete futuristic property showcase built to turn architectural CAD into an instant, interactive buyer &amp; investor experience—rotate floors, inspect corner 2 BHK cutaways, and simulate solar light in real time.
+            </p>
+          </div>
+          <div class="hero-kpis" aria-label="Property summary metrics">
+            <div class="kpi-pill"><strong>12 Levels</strong><span>Tower A</span></div>
+            <div class="kpi-pill"><strong>48 Suites</strong><span>All Corner 2 BHK</span></div>
+            <div class="kpi-pill"><strong>&lt; 45 KB</strong><span>Core 3D Engine</span></div>
+          </div>
+        </div>
+
+        <div id="twin-stage" class="twin-stage">
+          <canvas id="tour-canvas" aria-label="Interactive 3D building model. Drag to rotate, scroll to zoom, or click a floor or residence."></canvas>
+          <button type="button" id="pin" hidden></button>
+          <div id="markers"></div>
+
+          <div class="stage-topbar">
+            <div style="display:flex; flex-wrap:wrap; gap:8px; align-items:center;">
+              <div class="hud-group" role="group" aria-label="Solar time of day">
+                <button type="button" class="hud-tab" data-sun="dawn" aria-pressed="false">Dawn</button>
+                <button type="button" class="hud-tab" data-sun="noon" aria-pressed="true">Noon</button>
+                <button type="button" class="hud-tab" data-sun="golden" aria-pressed="false">Golden</button>
+                <button type="button" class="hud-tab" data-sun="twilight" aria-pressed="false">Twilight</button>
+              </div>
+              <div class="hud-group" role="group" aria-label="3D visualization mode">
+                <button type="button" class="hud-tab" data-render="arch" aria-pressed="true">Architectural</button>
+                <button type="button" class="hud-tab" data-render="holo" aria-pressed="false">LiDAR Scan</button>
+              </div>
+            </div>
+
+            <div style="display:flex; gap:8px; align-items:center;">
+              <button type="button" class="hud-btn" id="guide"></button>
+              <button type="button" class="hud-btn" id="full" title="Toggle fullscreen stage" aria-label="Toggle fullscreen stage"></button>
+            </div>
+          </div>
+
+          <aside id="inspector-panel" class="inspector-panel" aria-label="Explore Tower A floors and residences"></aside>
+
+          <div id="tourbar" hidden>
+            <button type="button" id="pause"></button>
+            <span id="step"></span>
+            <button type="button" id="next">Next</button>
+            <div class="tour-progress"></div>
+          </div>
+
+          <div class="stage-footer">
+            <div class="stage-controls">
+              <div class="compass" title="Orientation compass">
+                <svg id="needle" viewBox="0 0 40 40" aria-hidden="true">
+                  <text x="20" y="9" font-size="11" font-weight="700" fill="currentColor" stroke="none" text-anchor="middle">N</text>
+                  <path fill="currentColor" stroke="none" d="M20 12 14 32 20 27Z"/>
+                  <path d="M20 12 26 32 20 27Z" stroke-width="1.3"/>
+                </svg>
+              </div>
+              <div class="tools-bar" role="group" aria-label="Camera controls">
+                <button type="button" id="minus" title="Zoom out" aria-label="Zoom out"></button>
+                <button type="button" id="plus" title="Zoom in" aria-label="Zoom in"></button>
+                <span class="tools-sep" aria-hidden="true"></span>
+                <button type="button" id="spin" title="Auto rotate" aria-label="Auto rotate" aria-pressed="false"></button>
+                <button type="button" id="home" title="Reset view" aria-label="Reset view"></button>
+              </div>
+              <span class="hint-chip"></span>
+            </div>
+            <div id="stage-coords" class="stage-coords">AZ 32° · ZM 1.00x</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SECTION 2: STUDIO WORK & TECHNICAL SHOWCASE -->
+    <section id="capabilities" class="section">
+      <div class="container">
+        <div class="section-head">
+          <div>
+            <div class="section-eyebrow">Studio Engineering Showcase</div>
+            <h2 class="section-title">Built to close buyers <em>faster than static brochures</em></h2>
+          </div>
+          <p class="section-lead">
+            Every interaction inside the viewport above runs on our custom procedural 3D pipeline—engineered specifically for high-conversion real estate launches on any mobile or desktop browser.
+          </p>
+        </div>
+
+        <div class="cap-grid">
+          <article class="glass-card reveal-on-scroll">
+            <div class="card-icon">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"/></svg>
+            </div>
+            <h3>Sub-Second Spatial Load</h3>
+            <p>No 80 MB Unity downloads or expensive cloud pixel-streaming GPUs. The entire tower, podium, pool, and 48 furnished interiors render instantaneously in pure browser memory.</p>
+            <div class="card-metric"><span>Payload Weight</span><strong>~45 KB</strong></div>
+          </article>
+
+          <article class="glass-card reveal-on-scroll">
+            <div class="card-icon">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 10 5-10 5L2 8Zm-10 9 10 5 10-5M2 16l10 5 10-5"/></svg>
+            </div>
+            <h3>Pixel-Exact Unit Picking</h3>
+            <p>An off-screen ID buffer maps every visible pixel directly to its floor slab or residence suite—hovering highlights the exact volume and one click flies straight inside.</p>
+            <div class="card-metric"><span>Hit Precision</span><strong>Per-Pixel ID</strong></div>
+          </article>
+
+          <article class="glass-card reveal-on-scroll">
+            <div class="card-icon">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2"/></svg>
+            </div>
+            <h3>Live Solar &amp; LiDAR Modes</h3>
+            <p>Buyers verify morning and golden-hour sunlight across balconies with real-time 1024×1024 shadow maps, or switch to LiDAR Scan mode for architectural massing clarity.</p>
+            <div class="card-metric"><span>Shadow Engine</span><strong>Real-Time Z-Map</strong></div>
+          </article>
+
+          <article class="glass-card reveal-on-scroll">
+            <div class="card-icon">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3v18h18"/><path d="m19 9-5 5-4-4-3 3"/></svg>
+            </div>
+            <h3>CRM &amp; Sales Configurator</h3>
+            <p>Synced inventory badges, live floor-rise pricing, EMI/ROI projections, and one-click unit booking modals turn passive site visitors into qualified site-visit leads.</p>
+            <div class="card-metric"><span>Sync Layer</span><strong>48 Live Units</strong></div>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- SECTION 3: INTERACTIVE RESIDENCE MATRIX -->
+    <section id="residences" class="section">
+      <div class="container">
+        <div class="section-head">
+          <div>
+            <div class="section-eyebrow">Live Inventory Matrix</div>
+            <h2 class="section-title">Explore all 48 corner suites &amp; <em>jump straight into 3D</em></h2>
+          </div>
+          <p class="section-lead" id="inventory-count">48 of 48 residences</p>
+        </div>
+
+        <div class="filter-bar" role="region" aria-label="Filter residences">
+          <div class="filter-group">
+            <span class="filter-label">Aspect</span>
+            <button type="button" class="chip-btn" data-filter-aspect="all" aria-pressed="true">All Wings</button>
+            <button type="button" class="chip-btn" data-filter-aspect="Southwest" aria-pressed="false">Southwest</button>
+            <button type="button" class="chip-btn" data-filter-aspect="Southeast" aria-pressed="false">Southeast</button>
+            <button type="button" class="chip-btn" data-filter-aspect="Northeast" aria-pressed="false">Northeast</button>
+            <button type="button" class="chip-btn" data-filter-aspect="Northwest" aria-pressed="false">Northwest</button>
+          </div>
+          <div class="filter-group">
+            <span class="filter-label">Status</span>
+            <button type="button" class="chip-btn" data-filter-status="all" aria-pressed="true">All</button>
+            <button type="button" class="chip-btn" data-filter-status="Available" aria-pressed="false">Available</button>
+            <button type="button" class="chip-btn" data-filter-status="Limited" aria-pressed="false">Limited</button>
+            <button type="button" class="chip-btn" data-filter-status="Reserved" aria-pressed="false">Reserved</button>
+          </div>
+        </div>
+
+        <div id="inventory-grid" class="inventory-grid"></div>
+        <div style="margin-top:22px; display:flex; justify-content:center;">
+          <button type="button" id="inventory-expand" class="btn btn-glass">Show all residences</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- SECTION 4: ENVIRONMENTAL & SMART-BUILDING TELEMETRY -->
+    <section id="telemetry" class="section">
+      <div class="container">
+        <div class="section-head">
+          <div>
+            <div class="section-eyebrow">Site &amp; Microclimate Telemetry</div>
+            <h2 class="section-title">Biophilic architecture calibrated for <em>Palghar's coastal light</em></h2>
+          </div>
+          <p class="section-lead">
+            Designed around a central dual-lift core with four independent corner residences per level—maximizing cross-ventilation, privacy, and panoramic green views.
+          </p>
+        </div>
+
+        <div class="bento-grid">
+          <article class="bento-card reveal-on-scroll">
+            <div class="panel-heading">
+              <span>Live Solar Arc</span>
+              <span id="solar-phase">11:30 Solar</span>
+            </div>
+            <svg class="solar-arc" viewBox="0 0 280 140" role="img" aria-label="Solar path arc synchronized with the 3D viewer time of day">
+              <line x1="24" y1="122" x2="256" y2="122" stroke="currentColor" stroke-opacity="0.22" stroke-dasharray="4 4"/>
+              <path d="M 40 122 A 100 86 0 0 1 240 122" stroke="var(--accent)" stroke-width="2" stroke-opacity="0.45" fill="none"/>
+              <circle id="solar-sun-dot" cx="155" cy="37" r="9" fill="var(--brass)" stroke="#fff" stroke-width="2"/>
+              <text x="32" y="136" font-size="10" fill="currentColor" opacity="0.6" stroke="none">EAST</text>
+              <text x="140" y="136" font-size="10" fill="currentColor" opacity="0.6" stroke="none" text-anchor="middle">TOWER A</text>
+              <text x="248" y="136" font-size="10" fill="currentColor" opacity="0.6" stroke="none" text-anchor="end">WEST</text>
+            </svg>
+            <div class="stat-list">
+              <div class="stat-row"><span>Solar Azimuth</span><strong id="solar-az">-51°</strong></div>
+              <div class="stat-row"><span>Solar Elevation</span><strong id="solar-el">47°</strong></div>
+              <div class="stat-row"><span>Cross-Ventilation</span><strong>100% Corner Suites</strong></div>
+            </div>
+          </article>
+
+          <article class="bento-card reveal-on-scroll">
+            <div class="panel-heading">
+              <span>Masterplan Metrics</span>
+              <span>Site A-01</span>
+            </div>
+            <div class="stat-list">
+              <div class="stat-row"><span>Open Landscaped Podium</span><strong>68%</strong></div>
+              <div class="stat-row"><span>Lap Pool Length</span><strong>20.8 m</strong></div>
+              <div class="stat-row"><span>Floor-to-Floor Height</span><strong>3.14 m</strong></div>
+              <div class="stat-row"><span>Rooftop Sky Pergola</span><strong>+41.9 m</strong></div>
+              <div class="stat-row"><span>Shared Living Walls</span><strong>Zero</strong></div>
+            </div>
+          </article>
+
+          <article class="bento-card reveal-on-scroll">
+            <div class="panel-heading">
+              <span>Palghar Connectivity</span>
+              <span>MMR North</span>
+            </div>
+            <div class="stat-list">
+              <div class="stat-row"><span>Palghar Railway Hub</span><strong>6 min</strong></div>
+              <div class="stat-row"><span>Coastal Highway Access</span><strong>9 min</strong></div>
+              <div class="stat-row"><span>Schools &amp; Civic Center</span><strong>5 min</strong></div>
+              <div class="stat-row"><span>Kelva Beachfront</span><strong>16 min</strong></div>
+              <div class="stat-row"><span>High-Speed Rail Corridor</span><strong>Growth Zone</strong></div>
+            </div>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- SECTION 5: INTERACTIVE ROI & EMI STUDIO -->
+    <section id="roi-studio" class="section">
+      <div class="container">
+        <div class="section-head">
+          <div>
+            <div class="section-eyebrow">Financial Configurator</div>
+            <h2 class="section-title">Real-time EMI &amp; <em>5-year equity simulator</em></h2>
+          </div>
+          <p class="section-lead">
+            Automatically synced with the floor and residence you inspect in the 3D Spatial Twin above.
+          </p>
+        </div>
+
+        <div class="roi-shell">
+          <div class="roi-controls">
+            <div class="field">
+              <label for="roi-unit">Selected Residence</label>
+              <select id="roi-unit" name="roi_unit"></select>
+            </div>
+
+            <div class="range-field">
+              <label for="roi-down"><span>Down Payment</span><output id="roi-down-out" for="roi-down">20%</output></label>
+              <input type="range" id="roi-down" min="10" max="50" step="5" value="20">
+            </div>
+
+            <div class="range-field">
+              <label for="roi-tenure"><span>Loan Tenure</span><output id="roi-tenure-out" for="roi-tenure">20 yrs</output></label>
+              <input type="range" id="roi-tenure" min="5" max="30" step="1" value="20">
+            </div>
+
+            <div class="range-field">
+              <label for="roi-rate"><span>Interest Rate (p.a.)</span><output id="roi-rate-out" for="roi-rate">8.5%</output></label>
+              <input type="range" id="roi-rate" min="7.5" max="10.5" step="0.1" value="8.5">
+            </div>
+          </div>
+
+          <div class="roi-output">
+            <div>
+              <div class="emi-headline">
+                <span>Estimated Monthly EMI</span>
+                <strong id="emi-value">₹51,852 / mo</strong>
+              </div>
+              <div style="margin-top:14px;">
+                <div style="display:flex; justify-content:space-between; font-size:12px; color:var(--text-muted); margin-bottom:6px;">
+                  <span>Principal vs. Total Interest Split</span>
+                  <span>Indicative Estimate</span>
+                </div>
+                <div class="equity-bar" aria-hidden="true">
+                  <div id="equity-fill" class="equity-fill" style="width:48%;"></div>
+                </div>
+              </div>
+            </div>
+
+            <div class="roi-breakdown">
+              <div><span>Unit Base Price</span><strong id="roi-price">₹80.9 L</strong></div>
+              <div><span>Loan Principal</span><strong id="roi-loan">₹64,72,000</strong></div>
+              <div><span>Total Interest</span><strong id="roi-interest">₹59,72,480</strong></div>
+              <div><span>Est. Rental Yield</span><strong id="roi-rent">₹24,270 / mo</strong></div>
+              <div style="grid-column: span 2;"><span>Projected 5-Year Asset Value</span><strong id="roi-projected" style="color:var(--brass);">₹1,17,77,000 (+7.8% CAGR)</strong></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SECTION 6: CLIENT PROPOSAL & SITE-VISIT BOOKING -->
+    <section id="book-demo" class="section">
+      <div class="container">
+        <div class="section-head">
+          <div>
+            <div class="section-eyebrow">Launch With Us</div>
+            <h2 class="section-title">Bring this futuristic 3D experience to <em>your next tower</em></h2>
+          </div>
+          <p class="section-lead">
+            Whether you're evaluating this demo for your real estate brand or booking a private tour of Aranya Residences, send a brief below.
+          </p>
+        </div>
+
+        <div class="contact-grid">
+          <div class="demo-pitch-card">
+            <h3 style="font-size:24px;">What Your Client Demo Delivers</h3>
+            <p style="color:var(--text-secondary); font-size:14px;">
+              Built from CAD drawings or BIM massing into an ultra-fast, brand-tailored web platform your sales team can run on iPads, sales-gallery touchscreens, and mobile links.
+            </p>
+            <ul class="checklist">
+              <li>
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>
+                <span>Custom architectural 3D tower + floor-plate cutaways + interior unit tours</span>
+              </li>
+              <li>
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>
+                <span>CRM inventory integration (Available / Reserved / Price Sheet sync)</span>
+              </li>
+              <li>
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>
+                <span>Daylight, golden-hour, and LiDAR architectural visualization modes</span>
+              </li>
+              <li>
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>
+                <span>Zero server streaming costs—runs 100% client-side with instant load</span>
+              </li>
+            </ul>
+            <button type="button" id="open-quick-demo" class="btn btn-glass">
+              Quick Pop-Up Demo Request
+            </button>
+          </div>
+
+          <form id="lead-form" class="contact-form" novalidate aria-labelledby="lead-form-title">
+            <h3 id="lead-form-title" style="font-size:22px;">Request a Custom 3D Twin or Site Visit</h3>
+
+            <fieldset class="mode-fieldset">
+              <legend>Inquiry Type</legend>
+              <label class="radio-pill">
+                <input type="radio" name="inquiry_type" value="Developer 3D Twin Proposal" checked>
+                <span>Build this for our project (Developer)</span>
+              </label>
+              <label class="radio-pill">
+                <input type="radio" name="inquiry_type" value="Aranya Residences Viewing">
+                <span>Book Aranya Residences viewing (Buyer)</span>
+              </label>
+            </fieldset>
+
+            <div class="form-row">
+              <div class="field">
+                <label for="lead-name">Full Name <span aria-hidden="true">*</span></label>
+                <input type="text" id="lead-name" name="name" autocomplete="name" required>
+                <span id="lead-name-error" class="field-error" aria-live="polite"></span>
+              </div>
+              <div class="field">
+                <label for="lead-email">Work or Personal Email <span aria-hidden="true">*</span></label>
+                <input type="email" id="lead-email" name="email" autocomplete="email" inputmode="email" required>
+                <span id="lead-email-error" class="field-error" aria-live="polite"></span>
+              </div>
+            </div>
+
+            <div class="form-row">
+              <div class="field">
+                <label for="lead-phone">Phone / WhatsApp</label>
+                <input type="tel" id="lead-phone" name="phone" autocomplete="tel" inputmode="tel">
+              </div>
+              <div class="field">
+                <label for="lead-company">Developer / Project Name</label>
+                <input type="text" id="lead-company" name="organization" autocomplete="organization">
+              </div>
+            </div>
+
+            <div class="field">
+              <label for="lead-notes">Project Scope or Preferred Residence</label>
+              <textarea id="lead-notes" name="notes" placeholder="e.g. 24-floor luxury tower needing interactive floor plates &amp; CRM sync, or private tour of Flat 802."></textarea>
+            </div>
+
+            <button type="submit" class="btn btn-primary" style="min-height:50px; font-size:15px;">
+              Submit Demo Brief
+            </button>
+            <div id="lead-status" class="form-status" role="status" aria-live="polite" hidden></div>
+          </form>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <div>
+        <strong>Aranya Residences // Spatial Twin Showcase</strong> &nbsp;·&nbsp; Concept model · Palghar, Maharashtra
+      </div>
+      <div>
+        Shortcuts: <code>Drag</code> Orbit &nbsp;·&nbsp; <code>Scroll</code> Zoom &nbsp;·&nbsp; <code>Esc</code> Step Back
+      </div>
+    </div>
+  </footer>
+
+  <!-- NATIVE ACCESSIBLE MODAL DIALOG -->
+  <dialog id="inquiry-dialog" closedby="any" aria-labelledby="dialog-title">
+    <div class="dialog-shell">
+      <div class="dialog-head">
+        <div>
+          <span class="section-eyebrow" style="margin-bottom:4px;">Priority Concierge</span>
+          <h1 id="dialog-title">Schedule Live Walkthrough</h1>
+        </div>
+        <form method="dialog">
+          <button type="submit" class="btn btn-glass btn-icon" aria-label="Close modal">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M6 18 18 6"/></svg>
+          </button>
+        </form>
+      </div>
+
+      <div id="dialog-unit-summary" class="dialog-summary">
+        Selected: Flat 801 · Floor 08 · Southwest
+      </div>
+
+      <form id="dialog-form" style="display:grid; gap:14px;">
+        <input type="hidden" id="dialog-unit-field" name="unit" value="Flat 801">
+        <div class="field">
+          <label for="modal-name">Your Name <span aria-hidden="true">*</span></label>
+          <input type="text" id="modal-name" name="modal_name" autocomplete="name" required autofocus>
+        </div>
+        <div class="field">
+          <label for="modal-email">Email Address <span aria-hidden="true">*</span></label>
+          <input type="email" id="modal-email" name="modal_email" autocomplete="email" inputmode="email" required>
+        </div>
+        <div class="field">
+          <label for="modal-slot">Preferred Session</label>
+          <select id="modal-slot" name="slot">
+            <option value="Live 3D Screen-Share Demo (20 min)">Live 3D Screen-Share Demo (20 min)</option>
+            <option value="On-Site Palghar Sales Gallery Tour">On-Site Palghar Sales Gallery Tour</option>
+            <option value="Studio Custom Proposal &amp; Quote">Studio Custom Proposal &amp; Quote</option>
+          </select>
+        </div>
+        <button type="submit" class="btn btn-primary" style="min-height:48px;">Confirm Session Request</button>
+        <div id="dialog-status" class="form-status" role="status" aria-live="polite" hidden></div>
+      </form>
+    </div>
+  </dialog>
+
+  <script src="engine3d.js" defer></script>
+  <script src="app.js" defer></script>
+</body>
+</html>
