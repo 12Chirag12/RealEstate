@@ -168,3 +168,19 @@ dialog::backdrop {
   border: 0 !important;
   white-space: nowrap !important;
 }
+
+/* White Studio Leaflet Map Styling */
+.leaflet-container {
+  background: #f8fafc !important;
+  font-family: var(--font-sans), system-ui, sans-serif !important;
+}
+
+@keyframes pathway-dash {
+  to {
+    stroke-dashoffset: -36;
+  }
+}
+
+.leaflet-pathway-flow {
+  animation: pathway-dash 1.2s linear infinite;
+}
