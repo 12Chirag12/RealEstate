@@ -6,6 +6,18 @@ import { ArrowUpRight, Car, Compass, MapPin, Navigation, Train, Waves } from "lu
 import { useState } from "react";
 import { ARANYA_COORDS, type MapLandmark } from "@/components/PalgharLeafletMap";
 
+const PalgharGoogleMap = dynamic(
+  () => import("@/components/PalgharGoogleMap"),
+  {
+    ssr: false,
+    loading: () => (
+      <div className="grid h-full min-h-[430px] w-full place-items-center bg-[#f8fafc] text-xs font-medium text-slate-400 sm:min-h-[500px]">
+        Loading Google Map...
+      </div>
+    ),
+  }
+);
+
 const PalgharLeafletMap = dynamic(
   () => import("@/components/PalgharLeafletMap"),
   {
@@ -17,6 +29,9 @@ const PalgharLeafletMap = dynamic(
     ),
   }
 );
+
+const GOOGLE_MAPS_API_KEY = process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY?.trim() ?? "";
+const GOOGLE_MAPS_MAP_ID = process.env.NEXT_PUBLIC_GOOGLE_MAPS_MAP_ID?.trim() || "DEMO_MAP_ID";
 
 const LANDMARKS: readonly MapLandmark[] = [
   {
@@ -175,12 +190,23 @@ export function LocationSection() {
         >
           {/* LEFT: Actual White-Background Geographic Map with Live Pathway */}
           <div className="relative overflow-hidden border-b border-[#0b1222]/10 bg-[#f8fafc] lg:border-b-0 lg:border-r">
-            <PalgharLeafletMap
-              landmarks={LANDMARKS}
-              activeId={activeLandmark.id}
-              onSelect={setActiveId}
-              onRouteInfo={setLiveRoute}
-            />
+            {GOOGLE_MAPS_API_KEY ? (
+              <PalgharGoogleMap
+                apiKey={GOOGLE_MAPS_API_KEY}
+                mapId={GOOGLE_MAPS_MAP_ID}
+                landmarks={LANDMARKS}
+                activeId={activeLandmark.id}
+                onSelect={setActiveId}
+                onRouteInfo={setLiveRoute}
+              />
+            ) : (
+              <PalgharLeafletMap
+                landmarks={LANDMARKS}
+                activeId={activeLandmark.id}
+                onSelect={setActiveId}
+                onRouteInfo={setLiveRoute}
+              />
+            )}
 
             {/* Floating Top-Left Coordinate Pill */}
             <div className="font-mono-tech pointer-events-none absolute left-4 top-4 z-[500] inline-flex items-center gap-2 rounded-full border border-[#0b1222]/12 bg-white/95 px-3.5 py-1.5 text-[11px] font-semibold text-[#0b1222] shadow-md backdrop-blur-md">
