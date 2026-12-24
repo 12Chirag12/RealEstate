@@ -6,9 +6,9 @@ import { AmenitiesGallery } from "@/components/AmenitiesGallery";
 import { ArchitectureBlueprintSection } from "@/components/ArchitectureBlueprintSection";
 import { BookingDialog } from "@/components/BookingDialog";
 import { ClientBriefSection } from "@/components/ClientBriefSection";
+import { LocationSection } from "@/components/LocationSection";
 import { SiteHeader } from "@/components/SiteHeader";
 import { SpatialTwinExplorer, type InspectTarget } from "@/components/SpatialTwinExplorer";
-import { TelemetryBento } from "@/components/TelemetryBento";
 
 interface ShowcaseAppProps {
   initialUnitId?: number;
@@ -46,7 +46,7 @@ export function ShowcaseApp({ initialUnitId }: ShowcaseAppProps) {
 
         <ArchitectureBlueprintSection />
 
-        <TelemetryBento sunPreset={sunPreset} onSunPresetChange={setSunPreset} />
+        <LocationSection />
 
         <AmenitiesGallery />
 

@@ -11,7 +11,7 @@ interface SiteHeaderProps {
 const NAV_LINKS = [
   { href: "#spatial-twin", label: "3D Tower" },
   { href: "#architecture", label: "Vision" },
-  { href: "#telemetry", label: "Telemetry" },
+  { href: "#location", label: "Location" },
   { href: "#amenities", label: "Amenities" },
   { href: "#book-demo", label: "Private Tour" },
 ];
