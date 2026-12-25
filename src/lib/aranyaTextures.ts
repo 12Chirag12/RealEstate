@@ -271,25 +271,22 @@ function buildFabricPair(): [THREE.CanvasTexture, THREE.CanvasTexture] {
   const [b, bctx] = makeCanvas(256, 256);
   const rng = makeRng(633);
 
-  ctx.fillStyle = "#eceae6";
+  ctx.fillStyle = "#efede8";
   ctx.fillRect(0, 0, 256, 256);
   bctx.fillStyle = "#808080";
   bctx.fillRect(0, 0, 256, 256);
 
-  for (let i = 0; i < 256; i += 4) {
-    ctx.fillStyle = i % 8 === 0 ? "rgba(255,255,255,0.16)" : "rgba(120,120,120,0.08)";
-    ctx.fillRect(i, 0, 2, 256);
-    ctx.fillRect(0, i, 256, 2);
-
-    bctx.fillStyle = i % 8 === 0 ? "#a4a4a4" : "#626262";
-    bctx.fillRect(i, 0, 2, 256);
-    bctx.fillRect(0, i, 256, 2);
+  // Micro-fine bouclé weave instead of coarse grid stripes
+  for (let s = 0; s < 4200; s++) {
+    const x = rng() * 256;
+    const y = rng() * 256;
+    const light = rng() > 0.5;
+    ctx.fillStyle = light ? "rgba(255,255,255,0.16)" : "rgba(110,104,96,0.09)";
+    ctx.fillRect(x, y, 2, 1.5);
+    bctx.fillStyle = light ? "#949494" : "#6c6c6c";
+    bctx.fillRect(x, y, 2, 1.5);
   }
-  for (let s = 0; s < 350; s++) {
-    ctx.fillStyle = "rgba(80,80,80,0.05)";
-    ctx.fillRect(rng() * 256, rng() * 256, 2, 2);
-  }
-  return [configureRepeat(c, 5, 5, true), configureRepeat(b, 5, 5, false)];
+  return [configureRepeat(c, 8, 8, true), configureRepeat(b, 8, 8, false)];
 }
 
 function buildPaverPair(): [THREE.CanvasTexture, THREE.CanvasTexture] {
@@ -383,21 +380,30 @@ function buildTvArtworkTexture(): THREE.CanvasTexture {
 }
 
 function buildCanvasArtTexture(): THREE.CanvasTexture {
-  const [c, ctx] = makeCanvas(256, 256);
-  ctx.fillStyle = "#f8f4ed";
-  ctx.fillRect(0, 0, 256, 256);
+  const [c, ctx] = makeCanvas(512, 256);
+  // Crisp off-white museum mat board
+  ctx.fillStyle = "#f4f1ea";
+  ctx.fillRect(0, 0, 512, 256);
 
-  const g = ctx.createLinearGradient(20, 20, 236, 236);
-  g.addColorStop(0, "#1d4ed8");
-  g.addColorStop(0.55, "#0ea5e9");
-  g.addColorStop(1, "#e2d5be");
-  ctx.fillStyle = g;
+  // Inner soft abstract coastal horizon composition
+  const grad = ctx.createLinearGradient(38, 32, 474, 224);
+  grad.addColorStop(0, "#e7dfd1");
+  grad.addColorStop(0.55, "#c5d1d8");
+  grad.addColorStop(1, "#9eb3c2");
+  ctx.fillStyle = grad;
+  ctx.fillRect(38, 32, 436, 192);
+
+  // Subtle architectural terracotta & sage brush blocks
+  ctx.fillStyle = "rgba(154, 107, 74, 0.72)";
+  ctx.fillRect(72, 118, 165, 68);
+  ctx.fillStyle = "rgba(64, 88, 79, 0.65)";
   ctx.beginPath();
-  ctx.arc(128, 128, 76, 0, Math.PI * 2);
+  ctx.arc(352, 114, 52, 0, Math.PI * 2);
   ctx.fill();
 
-  ctx.fillStyle = "#0b1222";
-  ctx.fillRect(42, 165, 172, 12);
+  ctx.strokeStyle = "rgba(30, 41, 59, 0.25)";
+  ctx.lineWidth = 2;
+  ctx.strokeRect(38, 32, 436, 192);
 
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;

@@ -236,10 +236,10 @@ export class AranyaWebGLScene {
         metalness: 0.02,
       }),
       interiorWall: new THREE.MeshStandardMaterial({
-        color: "#faf8f4",
+        color: "#ece7de",
         bumpMap: this.textures.travertineBump,
         bumpScale: 0.004,
-        roughness: 0.76,
+        roughness: 0.8,
         metalness: 0.02,
       }),
       slab: new THREE.MeshStandardMaterial({
@@ -323,23 +323,23 @@ export class AranyaWebGLScene {
       fabricSage: new THREE.MeshStandardMaterial({
         map: this.textures.fabricColor,
         bumpMap: this.textures.fabricBump,
-        bumpScale: 0.015,
+        bumpScale: 0.004,
         color: "#6b887a",
-        roughness: 0.88,
+        roughness: 0.9,
         metalness: 0.01,
       }),
       fabricSand: new THREE.MeshStandardMaterial({
         map: this.textures.fabricColor,
         bumpMap: this.textures.fabricBump,
-        bumpScale: 0.014,
-        color: "#ded2bf",
-        roughness: 0.84,
+        bumpScale: 0.004,
+        color: "#dfd4c3",
+        roughness: 0.88,
         metalness: 0.01,
       }),
       linenWhite: new THREE.MeshStandardMaterial({
         map: this.textures.fabricColor,
         bumpMap: this.textures.fabricBump,
-        bumpScale: 0.01,
+        bumpScale: 0.003,
         color: "#f7f5f0",
         transparent: true,
         opacity: 0.82,
@@ -1035,17 +1035,24 @@ export class AranyaWebGLScene {
     B(6.54, 0.72, 2.52, 0.96, 0.08, 0.44, this.mats.marble);
     B(5.62, 2.06, 0.75, 0.96, 0.08, 0.68, this.mats.slab);
 
-    // Dining Table & Curved Upholstered Chairs
+    // Dining Table & 4-Legged Curved Upholstered Chairs
     this.addContactShadow(parent, 3.4 * sx, 0.065, 2.82 * sz, 1.9, 1.5);
-    B(3.4, 2.82, 1.44, 0.86, 0.72, 0.06, this.mats.marble);
-    B(3.4, 2.82, 0.52, 0.34, 0.06, 0.66, this.mats.teak);
+    this.addRoundedBox(parent, 3.4 * sx, 0.72, 2.82 * sz, 1.46, 0.055, 0.88, this.mats.marble, 0.02);
+    B(3.4, 2.82, 0.56, 0.34, 0.06, 0.66, this.mats.teak);
     for (const dx of [-1, 1]) {
       for (const dz of [-1, 1]) {
         const cx = (3.4 + dx * 0.44) * sx;
         const cz = (2.82 + dz * 0.66) * sz;
-        this.addRoundedBox(parent, cx, 0.4, cz, 0.44, 0.1, 0.44, this.mats.fabricSage, 0.03);
-        this.addRoundedBox(parent, cx, 0.48, cz + dz * 0.18 * sz, 0.42, 0.36, 0.08, this.mats.fabricSage, 0.03);
-        B(3.4 + dx * 0.44, 2.82 + dz * 0.66, 0.36, 0.36, 0.06, 0.34, this.mats.slate);
+        this.addRoundedBox(parent, cx, 0.42, cz, 0.44, 0.075, 0.42, this.mats.fabricSage, 0.03);
+        this.addRoundedBox(parent, cx, 0.48, cz + dz * 0.17 * sz, 0.42, 0.34, 0.07, this.mats.fabricSage, 0.03);
+        for (const lxOff of [-0.15, 0.15]) {
+          for (const lzOff of [-0.14, 0.14]) {
+            const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.015, 0.37, 8), this.mats.slate);
+            leg.position.set(cx + lxOff, 0.245, cz + lzOff);
+            leg.castShadow = true;
+            parent.add(leg);
+          }
+        }
       }
     }
 
@@ -1098,13 +1105,31 @@ export class AranyaWebGLScene {
 
     // Ceiling + Warm Interior Cove Lights + Architectural Decor + 3D Floor Waypoints in Walkthrough
     if (withCeilingAndLights) {
-      // Framed coastal canvas art on living room wall
+      // Subtle oak wall skirting baseboards in Living Lounge
+      B(1.64, 5.4, 0.03, 6.1, 0.06, 0.09, this.mats.teak, { castShadow: false });
+      B(8.0, 6.5, 0.03, 4.1, 0.06, 0.09, this.mats.teak, { castShadow: false });
+
+      // Fluted Burma teak feature slats behind TV wall
+      for (let s = 0; s < 11; s++) {
+        B(7.96, 5.48 + s * 0.24, 0.04, 0.07, 0.08, CLEAR_WALL_H - 0.12, this.mats.teak, {
+          castShadow: false,
+        });
+      }
+
+      // Framed coastal diptych artwork on living room wall
       B(1.66, 6.48, 0.04, 1.65, 1.28, 0.92, this.mats.teak);
       B(1.69, 6.48, 0.02, 1.48, 1.37, 0.76, this.mats.artCanvas, { castShadow: false });
-      // Warm architectural floor lamp next to L-sofa
-      B(3.05, 4.72, 0.28, 0.28, 0.07, 0.04, this.mats.slate);
-      B(3.05, 4.72, 0.05, 0.05, 0.11, 1.62, this.mats.chrome);
-      B(3.05, 4.72, 0.36, 0.36, 1.68, 0.3, this.mats.warmGlow, { castShadow: false });
+      // Tapered drum cylinder floor lamp next to L-sofa
+      const floorLampBase = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.2, 0.03, 20), this.mats.slate);
+      floorLampBase.position.set(3.05 * sx, 0.075, 4.72 * sz);
+      parent.add(floorLampBase);
+      const floorLampStem = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.025, 1.62, 12), this.mats.chrome);
+      floorLampStem.position.set(3.05 * sx, 0.89, 4.72 * sz);
+      floorLampStem.castShadow = true;
+      parent.add(floorLampStem);
+      const floorLampShade = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.22, 0.28, 24), this.mats.warmGlow);
+      floorLampShade.position.set(3.05 * sx, 1.78, 4.72 * sz);
+      parent.add(floorLampShade);
       // Dining brass & frosted globe pendant
       B(3.4, 2.82, 0.03, 0.03, 1.98, 0.88, this.mats.slate);
       const globe = new THREE.Mesh(new THREE.SphereGeometry(0.18, 16, 12), this.mats.warmGlow);
@@ -1314,9 +1339,9 @@ export class AranyaWebGLScene {
     this.dynamicWireframeLines.forEach((l) => {
       l.visible = isCad;
     });
-    this.mats.slate.color.set(isCad ? "#1e3a8a" : "#2d3b42");
+    this.mats.slate.color.set(isCad ? "#1e3a8a" : "#29353c");
     this.mats.slab.color.set(isCad ? "#f8fbff" : "#ffffff");
-    this.mats.interiorWall.color.set(isCad ? "#f4f8ff" : "#faf8f4");
+    this.mats.interiorWall.color.set(isCad ? "#f4f8ff" : "#ece7de");
   }
 
   public setHoveredWaypoint(roomId: string | null) {

@@ -547,11 +547,11 @@ export function SpatialTwinExplorer({
     <section
       id="spatial-twin"
       aria-label="Interactive 3D architectural simulation and apartment walkthrough"
-      className="relative flex min-h-screen flex-col overflow-x-clip bg-[#f3f6fc]"
+      className="relative flex min-h-screen w-full flex-col overflow-x-clip bg-[#f3f6fc]"
     >
       <div
         ref={stageRef}
-        className="studio-stage-bg relative min-h-[620px] flex-1 overflow-hidden lg:h-screen lg:min-h-[700px]"
+        className="studio-stage-bg relative h-[100dvh] min-h-[560px] w-full overflow-hidden"
       >
         <div
           className="spatial-floor-grid pointer-events-none absolute -inset-x-[18%] bottom-[-8%] top-[28%] opacity-60"
@@ -734,18 +734,18 @@ export function SpatialTwinExplorer({
           </div>
         )}
 
-        {/* Top Floating Console — Unified Single Row */}
+        {/* Top Floating Console — Unified Sleek Obsidian Bar */}
         <motion.div
           initial={{ opacity: 0, y: -12 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
-          className="pointer-events-none absolute left-4 right-4 top-[78px] z-[6] flex items-center justify-between gap-2 lg:left-8 lg:right-8 lg:top-[84px]"
+          className="pointer-events-none absolute left-4 right-4 top-[78px] z-[6] flex items-center justify-between gap-2 lg:left-6 lg:right-6 lg:top-[82px]"
         >
           {/* Left: 4-Stage Navigation Switcher */}
           <div
             role="group"
             aria-label="Simulation stage"
-            className="hud-glass pointer-events-auto inline-flex items-center gap-0.5 rounded-full p-1"
+            className="hud-glass-dark pointer-events-auto inline-flex items-center gap-0.5 rounded-full p-1"
           >
             {MODE_LABELS.map((item) => {
               const active = mode === item.id;
@@ -764,12 +764,8 @@ export function SpatialTwinExplorer({
                     leaveTour();
                     navigateTo(item.id, flat, floor, item.id === 3 ? "living" : undefined);
                   }}
-                  className={`relative inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[11px] font-semibold transition-colors sm:px-3.5 sm:text-xs ${
-                    active
-                      ? "text-white"
-                      : item.id === 3
-                      ? "text-[#2563eb] hover:bg-[#eff6ff]"
-                      : "text-[#475569] hover:text-[#0b1222]"
+                  className={`relative inline-flex items-center gap-1.5 rounded-full px-2.5 py-1.5 text-[11px] font-semibold transition-colors sm:px-3.5 sm:text-xs ${
+                    active ? "text-[#0b1222]" : "text-slate-300 hover:text-white"
                   }`}
                 >
                   {active && (
@@ -778,23 +774,32 @@ export function SpatialTwinExplorer({
                       transition={{ type: "spring", stiffness: 380, damping: 30 }}
                       className={`absolute inset-0 rounded-full shadow-sm ${
                         item.id === 3
-                          ? "bg-gradient-to-r from-[#2563eb] to-[#0284c7]"
-                          : "bg-[#0b1222]"
+                          ? "bg-gradient-to-r from-[#38bdf8] to-[#2563eb]"
+                          : "bg-white"
                       }`}
                     />
                   )}
                   {item.id === 3 && (
-                    <Footprints className="relative z-10 h-3.5 w-3.5" aria-hidden="true" />
+                    <Footprints
+                      className={`relative z-10 h-3.5 w-3.5 ${active ? "text-white" : "text-[#38bdf8]"}`}
+                      aria-hidden="true"
+                    />
                   )}
-                  <span className="relative z-10 whitespace-nowrap">{displayLabel}</span>
+                  <span
+                    className={`relative z-10 whitespace-nowrap ${
+                      active && item.id === 3 ? "text-white" : ""
+                    }`}
+                  >
+                    {displayLabel}
+                  </span>
                 </button>
               );
             })}
           </div>
 
-          {/* Right: Unified Sun + CAD + Guided Tour + Fullscreen Bar */}
-          <div className="pointer-events-auto flex items-center gap-2">
-            <div className="hud-glass hidden items-center gap-1 rounded-full p-1 sm:inline-flex">
+          {/* Right: Unified Sun + CAD + Mouse Look + Tour + Fullscreen */}
+          <div className="pointer-events-auto flex items-center gap-1.5">
+            <div className="hud-glass-dark hidden items-center gap-1 rounded-full p-1 sm:inline-flex">
               <div role="group" aria-label="Solar time of day" className="inline-flex items-center gap-0.5">
                 {(Object.keys(SUN_PRESETS) as SolarPresetKey[]).map((key) => {
                   const active = sunPreset === key;
@@ -806,19 +811,21 @@ export function SpatialTwinExplorer({
                       aria-pressed={active}
                       title={SUN_PRESETS[key].shortLabel}
                       onClick={() => onSunPresetChange(key)}
-                      className={`relative inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-semibold transition-colors ${
-                        active ? "text-white" : "text-[#475569] hover:text-[#0b1222]"
+                      className={`relative inline-flex items-center gap-1 rounded-full px-2 py-1 text-[11px] font-semibold transition-colors ${
+                        active ? "text-[#0b1222]" : "text-slate-300 hover:text-white"
                       }`}
                     >
                       {active && (
                         <motion.span
                           layoutId="sun-pill-bg"
                           transition={{ type: "spring", stiffness: 360, damping: 30 }}
-                          className="absolute inset-0 rounded-full bg-[#0b1222]"
+                          className="absolute inset-0 rounded-full bg-white"
                         />
                       )}
                       <SunIcon
-                        className={`relative z-10 h-3.5 w-3.5 ${active ? "text-[#38bdf8]" : "text-[#64748b]"}`}
+                        className={`relative z-10 h-3.5 w-3.5 ${
+                          active ? "text-[#2563eb]" : "text-slate-300"
+                        }`}
                         aria-hidden="true"
                       />
                       {active && (
@@ -831,7 +838,7 @@ export function SpatialTwinExplorer({
                 })}
               </div>
 
-              <span className="mx-0.5 hidden h-4 w-px bg-[#0b1222]/12 md:block" aria-hidden="true" />
+              <span className="mx-0.5 hidden h-4 w-px bg-white/15 md:block" aria-hidden="true" />
 
               <button
                 type="button"
@@ -840,8 +847,8 @@ export function SpatialTwinExplorer({
                 title="Toggle Wireframe CAD"
                 className={`hidden items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-semibold transition-colors md:inline-flex ${
                   renderMode === "blueprint"
-                    ? "bg-[#2563eb] text-white"
-                    : "text-[#475569] hover:text-[#0b1222]"
+                    ? "bg-[#38bdf8] text-[#0b1222]"
+                    : "text-slate-300 hover:text-white"
                 }`}
               >
                 <Layers className="h-3.5 w-3.5" aria-hidden="true" />
@@ -853,14 +860,16 @@ export function SpatialTwinExplorer({
               <button
                 type="button"
                 onClick={requestFpsMouseLock}
-                className={`hidden min-h-[38px] items-center gap-1.5 rounded-full px-3.5 text-xs font-semibold transition-all sm:inline-flex ${
+                className={`hidden min-h-[36px] items-center gap-1.5 rounded-full px-3 text-xs font-semibold transition-all sm:inline-flex ${
                   pointerLocked
-                    ? "hud-glass-dark border-[#06b6d4]/60 text-white"
-                    : "hud-glass text-[#1d4ed8] hover:border-[#2563eb]/40"
+                    ? "bg-[#38bdf8] text-[#0b1222] shadow-sm"
+                    : "hud-glass-dark text-white hover:border-[#38bdf8]/50"
                 }`}
               >
                 <Crosshair className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>{pointerLocked ? "Esc to Unlock" : "Mouse Look"}</span>
+                <span className="hidden md:inline">
+                  {pointerLocked ? "Esc to Unlock" : "Mouse Look"}
+                </span>
               </button>
             )}
 
@@ -870,19 +879,19 @@ export function SpatialTwinExplorer({
                 if (tour >= 0) leaveTour();
                 else advanceTour();
               }}
-              className={`hud-glass inline-flex min-h-[38px] items-center gap-1.5 rounded-full px-3.5 text-xs font-semibold transition-colors ${
-                tour >= 0 ? "border-[#2563eb] text-[#1d4ed8]" : "text-[#0b1222] hover:border-[#2563eb]/35"
+              className={`hud-glass-dark inline-flex min-h-[36px] items-center gap-1.5 rounded-full px-3 text-xs font-semibold transition-colors ${
+                tour >= 0 ? "border-[#38bdf8] text-[#38bdf8]" : "text-white hover:border-white/30"
               }`}
             >
               {tour >= 0 ? (
                 <>
-                  <Square className="h-3.5 w-3.5 text-[#2563eb]" aria-hidden="true" />
-                  <span className="hidden sm:inline">End Tour</span>
+                  <Square className="h-3.5 w-3.5 text-[#38bdf8]" aria-hidden="true" />
+                  <span className="hidden md:inline">End Tour</span>
                 </>
               ) : (
                 <>
-                  <Play className="h-3.5 w-3.5 fill-current text-[#2563eb]" aria-hidden="true" />
-                  <span className="hidden sm:inline">Tour</span>
+                  <Play className="h-3.5 w-3.5 fill-current text-[#38bdf8]" aria-hidden="true" />
+                  <span className="hidden md:inline">Tour</span>
                 </>
               )}
             </button>
@@ -892,7 +901,7 @@ export function SpatialTwinExplorer({
               onClick={toggleFullscreen}
               aria-label={isFullscreen ? "Exit fullscreen" : "Enter fullscreen"}
               title={isFullscreen ? "Exit fullscreen" : "Enter fullscreen"}
-              className="hud-glass inline-flex h-[38px] w-[38px] items-center justify-center rounded-full text-[#0b1222] hover:text-[#2563eb]"
+              className="hud-glass-dark inline-flex h-[36px] w-[36px] items-center justify-center rounded-full text-white hover:border-white/30"
             >
               {isFullscreen ? <Minimize2 className="h-4 w-4" /> : <Maximize2 className="h-4 w-4" />}
             </button>
@@ -967,17 +976,17 @@ export function SpatialTwinExplorer({
               exit={{ opacity: 0, x: 16 }}
               transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
               aria-label="Tower A 12-floor quick selector"
-              className="hud-glass pointer-events-auto absolute right-4 top-1/2 z-[5] hidden w-[64px] -translate-y-1/2 flex-col gap-1 rounded-[20px] p-1.5 md:flex lg:right-8"
+              className="hud-glass-dark pointer-events-auto absolute right-4 top-1/2 z-[5] hidden w-[64px] -translate-y-1/2 flex-col gap-1 rounded-[20px] p-1.5 text-white md:flex lg:right-6"
             >
               {(() => {
                 const displayF = hoverFloor || floor;
                 const displayRes = getResidenceByFloorUnit(displayF, flat || 1);
                 return (
-                  <div className="border-b border-[#0b1222]/10 px-0.5 pb-1.5 pt-0.5 text-center">
-                    <span className="font-mono-tech block text-[9.5px] font-bold text-[#2563eb]">
+                  <div className="border-b border-white/12 px-0.5 pb-1.5 pt-0.5 text-center">
+                    <span className="font-mono-tech block text-[9.5px] font-bold text-[#38bdf8]">
                       +{displayRes.elevationM}m
                     </span>
-                    <span className="font-mono-tech block text-[9px] font-semibold text-[#64748b]">
+                    <span className="font-mono-tech block text-[9px] font-semibold text-slate-400">
                       {formatINR(displayRes.priceLakhs)}
                     </span>
                   </div>
@@ -1010,20 +1019,20 @@ export function SpatialTwinExplorer({
                       }}
                       className={`font-mono-tech flex h-6 w-full items-center justify-between rounded-lg px-2 text-[10px] font-bold transition-all ${
                         isSelected
-                          ? "bg-[#0b1222] text-white shadow-xs"
+                          ? "bg-white text-[#0b1222] shadow-xs"
                           : isHovered
-                          ? "bg-[#eff6ff] text-[#2563eb]"
-                          : "text-[#64748b] hover:bg-white/80 hover:text-[#0b1222]"
+                          ? "bg-white/15 text-[#38bdf8]"
+                          : "text-slate-400 hover:bg-white/10 hover:text-white"
                       }`}
                     >
                       <span>{pad2(lvl)}</span>
                       <span
                         className={`h-1.5 w-1.5 rounded-full transition-all ${
                           isSelected
-                            ? "bg-[#38bdf8]"
-                            : isHovered
                             ? "bg-[#2563eb]"
-                            : "bg-[#cbd5e1]"
+                            : isHovered
+                            ? "bg-[#38bdf8]"
+                            : "bg-white/25"
                         }`}
                       />
                     </button>
@@ -1038,50 +1047,50 @@ export function SpatialTwinExplorer({
         <AnimatePresence>
           {mode === 3 && (
             <>
-              {/* Top-Left Compact Room Card */}
+              {/* Top-Left Compact Obsidian Room Badge */}
               <motion.div
                 key="walk-room-telemetry"
                 initial={{ opacity: 0, x: -16 }}
                 animate={{ opacity: 1, x: 0 }}
                 exit={{ opacity: 0, x: -16 }}
                 transition={{ duration: 0.25 }}
-                className="hud-glass pointer-events-auto absolute left-4 top-[134px] z-[5] w-[min(276px,calc(100vw-32px))] rounded-[20px] p-3.5 lg:left-8"
+                className="hud-glass-dark pointer-events-auto absolute left-4 top-[130px] z-[5] w-[min(252px,calc(100vw-32px))] rounded-2xl p-3.5 text-white lg:left-6"
               >
                 <div className="flex items-center justify-between gap-2">
-                  <span className="font-mono-tech inline-flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.15em] text-[#2563eb]">
-                    <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-[#2563eb]" />
+                  <span className="font-mono-tech inline-flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.14em] text-[#38bdf8]">
+                    <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-[#38bdf8]" />
                     Flat {activeResidence.id} · {activeResidence.aspect}
                   </span>
-                  <span className="font-mono-tech text-[10px] font-semibold text-[#64748b]">
+                  <span className="font-mono-tech text-[10px] font-semibold text-slate-400">
                     +{activeResidence.elevationM}m
                   </span>
                 </div>
 
-                <h2 className="font-serif-display mt-1 text-[22px] leading-tight text-[#0b1222]">
+                <h2 className="font-serif-display mt-1 text-[21px] leading-tight text-white">
                   {walkRoom.name}
                 </h2>
-                <p className="mt-0.5 text-[11.5px] font-medium text-[#475569]">
+                <p className="mt-0.5 text-[11px] text-slate-300">
                   {walkRoom.areaSqFt} sq.ft · {walkRoom.dimensions}
                 </p>
 
-                <div className="mt-2.5 flex items-center justify-between gap-2 border-t border-[#0b1222]/10 pt-2.5">
-                  <div className="inline-flex items-center gap-0.5 rounded-full bg-[#f4f6fb] p-0.5">
+                <div className="mt-2.5 flex items-center justify-between gap-2 border-t border-white/10 pt-2.5">
+                  <div className="inline-flex items-center gap-0.5 rounded-full bg-white/10 p-0.5">
                     <button
                       type="button"
                       aria-label="Floor down"
                       onClick={() => navigateTo(3, flat, floor > 1 ? floor - 1 : 12, walkRoom.id)}
-                      className="grid h-6 w-6 place-items-center rounded-full text-[#0b1222] hover:bg-white"
+                      className="grid h-6 w-6 place-items-center rounded-full text-slate-200 hover:bg-white/15"
                     >
                       <ChevronLeft className="h-3.5 w-3.5" />
                     </button>
-                    <span className="font-mono-tech px-1 text-[10.5px] font-bold text-[#0b1222]">
+                    <span className="font-mono-tech px-1 text-[10.5px] font-bold text-white">
                       Fl {pad2(floor)}
                     </span>
                     <button
                       type="button"
                       aria-label="Floor up"
                       onClick={() => navigateTo(3, flat, floor < 12 ? floor + 1 : 1, walkRoom.id)}
-                      className="grid h-6 w-6 place-items-center rounded-full text-[#0b1222] hover:bg-white"
+                      className="grid h-6 w-6 place-items-center rounded-full text-slate-200 hover:bg-white/15"
                     >
                       <ChevronRight className="h-3.5 w-3.5" />
                     </button>
@@ -1095,8 +1104,8 @@ export function SpatialTwinExplorer({
                         onClick={() => navigateTo(3, u, floor, walkRoom.id)}
                         className={`font-mono-tech rounded-full px-2 py-0.5 text-[10px] font-bold transition-all ${
                           flat === u
-                            ? "bg-[#0b1222] text-white"
-                            : "bg-[#f4f6fb] text-[#475569] hover:text-[#2563eb]"
+                            ? "bg-white text-[#0b1222]"
+                            : "bg-white/10 text-slate-300 hover:bg-white/20 hover:text-white"
                         }`}
                       >
                         0{u}
@@ -1106,14 +1115,14 @@ export function SpatialTwinExplorer({
                 </div>
               </motion.div>
 
-              {/* Top-Right Compact Interactive Mini-Map Radar */}
+              {/* Top-Right Compact Obsidian Mini-Map Radar */}
               <motion.div
                 key="walk-minimap"
                 initial={{ opacity: 0, x: 16 }}
                 animate={{ opacity: 1, x: 0 }}
                 exit={{ opacity: 0, x: 16 }}
                 transition={{ duration: 0.25 }}
-                className="pointer-events-none absolute right-4 top-[134px] z-[5] hidden sm:block lg:right-8"
+                className="pointer-events-none absolute right-4 top-[130px] z-[5] hidden sm:block lg:right-6"
               >
                 <ApartmentMiniMap
                   unit={flat}
@@ -1126,14 +1135,14 @@ export function SpatialTwinExplorer({
                 />
               </motion.div>
 
-              {/* Touch Walk Controls Pad (compact, right side above bottom bar on touch/narrow viewports or unobtrusive) */}
+              {/* Touch Walk Controls Capsule */}
               <motion.div
                 key="walk-touch-pad"
                 initial={{ opacity: 0, scale: 0.94 }}
                 animate={{ opacity: 1, scale: 1 }}
                 exit={{ opacity: 0, scale: 0.94 }}
                 transition={{ duration: 0.22 }}
-                className="hud-glass pointer-events-auto absolute bottom-20 right-4 z-[6] flex items-center gap-1.5 rounded-full p-1.5 lg:right-8"
+                className="hud-glass-dark pointer-events-auto absolute bottom-16 right-4 z-[6] flex items-center gap-1 rounded-full p-1.5 text-white lg:right-6"
               >
                 <button
                   type="button"
@@ -1141,7 +1150,7 @@ export function SpatialTwinExplorer({
                   onPointerDown={() => setVirtualMove({ yaw: 1 })}
                   onPointerUp={() => setVirtualMove({ yaw: 0 })}
                   onPointerLeave={() => setVirtualMove({ yaw: 0 })}
-                  className="grid h-7 w-7 place-items-center rounded-full bg-[#f4f6fb] text-[#0b1222] hover:bg-[#eff6ff]"
+                  className="grid h-7 w-7 place-items-center rounded-full bg-white/10 text-slate-200 hover:bg-white/20"
                 >
                   <RotateCcw className="h-3.5 w-3.5" />
                 </button>
@@ -1151,7 +1160,7 @@ export function SpatialTwinExplorer({
                   onPointerDown={() => setVirtualMove({ strafe: -1 })}
                   onPointerUp={() => setVirtualMove({ strafe: 0 })}
                   onPointerLeave={() => setVirtualMove({ strafe: 0 })}
-                  className="grid h-7 w-7 place-items-center rounded-full bg-[#f4f6fb] text-[#0b1222] hover:bg-[#eff6ff]"
+                  className="grid h-7 w-7 place-items-center rounded-full bg-white/10 text-slate-200 hover:bg-white/20"
                 >
                   <ArrowLeft className="h-3.5 w-3.5" />
                 </button>
@@ -1161,9 +1170,9 @@ export function SpatialTwinExplorer({
                   onPointerDown={() => setVirtualMove({ forward: 1 })}
                   onPointerUp={() => setVirtualMove({ forward: 0 })}
                   onPointerLeave={() => setVirtualMove({ forward: 0 })}
-                  className="grid h-8 w-8 place-items-center rounded-full bg-[#0b1222] text-white hover:bg-[#2563eb]"
+                  className="grid h-7 w-7 place-items-center rounded-full bg-[#38bdf8] text-[#0b1222] hover:bg-white"
                 >
-                  <ArrowUp className="h-4 w-4" />
+                  <ArrowUp className="h-3.5 w-3.5" />
                 </button>
                 <button
                   type="button"
@@ -1171,7 +1180,7 @@ export function SpatialTwinExplorer({
                   onPointerDown={() => setVirtualMove({ forward: -1 })}
                   onPointerUp={() => setVirtualMove({ forward: 0 })}
                   onPointerLeave={() => setVirtualMove({ forward: 0 })}
-                  className="grid h-7 w-7 place-items-center rounded-full bg-[#f4f6fb] text-[#0b1222] hover:bg-[#eff6ff]"
+                  className="grid h-7 w-7 place-items-center rounded-full bg-white/10 text-slate-200 hover:bg-white/20"
                 >
                   <ArrowDown className="h-3.5 w-3.5" />
                 </button>
@@ -1181,7 +1190,7 @@ export function SpatialTwinExplorer({
                   onPointerDown={() => setVirtualMove({ strafe: 1 })}
                   onPointerUp={() => setVirtualMove({ strafe: 0 })}
                   onPointerLeave={() => setVirtualMove({ strafe: 0 })}
-                  className="grid h-7 w-7 place-items-center rounded-full bg-[#f4f6fb] text-[#0b1222] hover:bg-[#eff6ff]"
+                  className="grid h-7 w-7 place-items-center rounded-full bg-white/10 text-slate-200 hover:bg-white/20"
                 >
                   <ArrowRight className="h-3.5 w-3.5" />
                 </button>
@@ -1191,7 +1200,7 @@ export function SpatialTwinExplorer({
                   onPointerDown={() => setVirtualMove({ yaw: -1 })}
                   onPointerUp={() => setVirtualMove({ yaw: 0 })}
                   onPointerLeave={() => setVirtualMove({ yaw: 0 })}
-                  className="grid h-7 w-7 place-items-center rounded-full bg-[#f4f6fb] text-[#0b1222] hover:bg-[#eff6ff]"
+                  className="grid h-7 w-7 place-items-center rounded-full bg-white/10 text-slate-200 hover:bg-white/20"
                 >
                   <RotateCw className="h-3.5 w-3.5" />
                 </button>
@@ -1240,18 +1249,18 @@ export function SpatialTwinExplorer({
           </div>
         )}
 
-        {/* Single Unified Bottom Bar — Holds Compass + Mode Context Pill + Booking Action */}
+        {/* Single Unified Obsidian Bottom Bar */}
         <motion.div
           initial={{ opacity: 0, y: 12 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.45, delay: 0.1, ease: [0.22, 1, 0.36, 1] }}
-          className="pointer-events-none absolute bottom-4 left-4 right-4 z-[6] flex flex-wrap items-center justify-between gap-2 lg:bottom-5 lg:left-8 lg:right-8"
+          className="pointer-events-none absolute bottom-3.5 left-4 right-4 z-[6] flex items-center justify-between gap-2 lg:bottom-4 lg:left-6 lg:right-6"
         >
           {/* Bottom-Left: Compass & Camera Controls */}
           <div className="pointer-events-auto flex items-center gap-2">
             <div
               title="Orientation compass"
-              className="hud-glass grid h-10 w-10 place-items-center rounded-full text-[#0b1222]"
+              className="hud-glass-dark grid h-10 w-10 place-items-center rounded-full text-white"
             >
               <svg ref={needleRef} viewBox="0 0 40 40" className="h-6 w-6" aria-hidden="true">
                 <text
@@ -1264,7 +1273,7 @@ export function SpatialTwinExplorer({
                 >
                   N
                 </text>
-                <path fill="#2563eb" d="M20 12 14 32 20 27Z" />
+                <path fill="#38bdf8" d="M20 12 14 32 20 27Z" />
                 <path d="M20 12 26 32 20 27Z" stroke="currentColor" strokeWidth="1.3" fill="none" />
               </svg>
             </div>
@@ -1273,14 +1282,14 @@ export function SpatialTwinExplorer({
               <div
                 role="group"
                 aria-label="Camera controls"
-                className="hud-glass inline-flex items-center rounded-full p-1"
+                className="hud-glass-dark inline-flex items-center rounded-full p-1 text-white"
               >
                 <button
                   type="button"
                   onClick={() => webglRef.current?.zoomBy(0.85)}
                   aria-label="Zoom out"
                   title="Zoom out"
-                  className="grid h-8 w-8 place-items-center rounded-full text-[#0b1222] hover:bg-[#eff6ff] hover:text-[#2563eb]"
+                  className="grid h-8 w-8 place-items-center rounded-full text-slate-200 hover:bg-white/15"
                 >
                   <Minus className="h-3.5 w-3.5" />
                 </button>
@@ -1289,11 +1298,11 @@ export function SpatialTwinExplorer({
                   onClick={() => webglRef.current?.zoomBy(1.18)}
                   aria-label="Zoom in"
                   title="Zoom in"
-                  className="grid h-8 w-8 place-items-center rounded-full text-[#0b1222] hover:bg-[#eff6ff] hover:text-[#2563eb]"
+                  className="grid h-8 w-8 place-items-center rounded-full text-slate-200 hover:bg-white/15"
                 >
                   <Plus className="h-3.5 w-3.5" />
                 </button>
-                <span className="mx-0.5 h-4 w-px bg-[#0b1222]/12" aria-hidden="true" />
+                <span className="mx-0.5 h-4 w-px bg-white/15" aria-hidden="true" />
                 <button
                   type="button"
                   onClick={toggleSpin}
@@ -1301,9 +1310,7 @@ export function SpatialTwinExplorer({
                   aria-pressed={spin}
                   title="Auto rotate"
                   className={`grid h-8 w-8 place-items-center rounded-full transition-colors ${
-                    spin
-                      ? "bg-[#2563eb] text-white"
-                      : "text-[#0b1222] hover:bg-[#eff6ff] hover:text-[#2563eb]"
+                    spin ? "bg-[#38bdf8] text-[#0b1222]" : "text-slate-200 hover:bg-white/15"
                   }`}
                 >
                   <RefreshCw className="h-3.5 w-3.5" />
@@ -1321,7 +1328,7 @@ export function SpatialTwinExplorer({
                   }}
                   aria-label="Reset camera"
                   title="Reset camera"
-                  className="grid h-8 w-8 place-items-center rounded-full text-[#0b1222] hover:bg-[#eff6ff] hover:text-[#2563eb]"
+                  className="grid h-8 w-8 place-items-center rounded-full text-slate-200 hover:bg-white/15"
                 >
                   <RotateCcw className="h-3.5 w-3.5" />
                 </button>
@@ -1329,17 +1336,17 @@ export function SpatialTwinExplorer({
             )}
 
             {mode === 0 && (
-              <span className="hud-glass hidden items-center gap-1.5 rounded-full px-3 py-2 text-[11px] font-medium text-[#475569] xl:inline-flex">
-                <Hand className="h-3.5 w-3.5 text-[#2563eb]" aria-hidden="true" />
+              <span className="hud-glass-dark hidden items-center gap-1.5 rounded-full px-3 py-2 text-[11px] font-medium text-slate-300 xl:inline-flex">
+                <Hand className="h-3.5 w-3.5 text-[#38bdf8]" aria-hidden="true" />
                 <span>{zoomActive ? "Scroll to zoom · Click floor" : "Drag to orbit"}</span>
               </span>
             )}
           </div>
 
-          {/* Bottom-Center: Mode-Specific Primary Navigation Pill (Single Row!) */}
+          {/* Bottom-Center: Mode-Specific Obsidian Pill */}
           <div className="pointer-events-auto hidden md:flex">
             {mode === 0 && (
-              <div className="hud-glass inline-flex items-center gap-0.5 rounded-full p-1">
+              <div className="hud-glass-dark inline-flex items-center gap-0.5 rounded-full p-1">
                 {BLOCK_VIEWS.map((view) => {
                   const active = blockAngle === view.id;
                   const ViewIcon = view.Icon;
@@ -1356,8 +1363,8 @@ export function SpatialTwinExplorer({
                       }}
                       className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[11px] font-semibold transition-all ${
                         active
-                          ? "bg-[#0b1222] text-white shadow-xs"
-                          : "text-[#475569] hover:text-[#0b1222]"
+                          ? "bg-white text-[#0b1222] shadow-xs"
+                          : "text-slate-300 hover:text-white"
                       }`}
                     >
                       <ViewIcon className="h-3.5 w-3.5" aria-hidden="true" />
@@ -1369,8 +1376,8 @@ export function SpatialTwinExplorer({
             )}
 
             {mode === 1 && (
-              <div className="hud-glass inline-flex items-center gap-1.5 rounded-full p-1">
-                <div className="inline-flex items-center gap-0.5 rounded-full bg-[#0b1222] px-1.5 py-1 text-white">
+              <div className="hud-glass-dark inline-flex items-center gap-1.5 rounded-full p-1">
+                <div className="inline-flex items-center gap-0.5 rounded-full bg-white/10 px-1.5 py-1 text-white">
                   <button
                     type="button"
                     aria-label="Floor down"
@@ -1411,9 +1418,7 @@ export function SpatialTwinExplorer({
                         navigateTo(2, u, floor);
                       }}
                       className={`font-mono-tech rounded-full px-3 py-1.5 text-[11px] font-bold transition-all ${
-                        active
-                          ? "bg-[#2563eb] text-white shadow-xs"
-                          : "text-[#0b1222] hover:bg-[#eff6ff]"
+                        active ? "bg-[#38bdf8] text-[#0b1222]" : "text-slate-200 hover:bg-white/15"
                       }`}
                     >
                       {res.id}
@@ -1424,22 +1429,22 @@ export function SpatialTwinExplorer({
             )}
 
             {mode === 2 && (
-              <div className="hud-glass inline-flex items-center gap-3 rounded-full p-1 pl-1.5 pr-1.5">
+              <div className="hud-glass-dark inline-flex items-center gap-3 rounded-full p-1 pl-1.5 pr-1.5 text-white">
                 <button
                   type="button"
                   onClick={() => {
                     leaveTour();
                     navigateTo(1, flat, floor);
                   }}
-                  className="inline-flex h-8 items-center gap-1 rounded-full bg-[#f4f6fb] px-3 text-xs font-semibold text-[#0b1222] hover:bg-[#eff6ff]"
+                  className="inline-flex h-8 items-center gap-1 rounded-full bg-white/10 px-3 text-xs font-semibold text-slate-200 hover:bg-white/20"
                 >
-                  <ArrowLeft className="h-3.5 w-3.5 text-[#2563eb]" aria-hidden="true" />
+                  <ArrowLeft className="h-3.5 w-3.5 text-[#38bdf8]" aria-hidden="true" />
                   <span>Floor {pad2(floor)}</span>
                 </button>
                 <div className="text-xs">
-                  <strong className="font-mono-tech text-[#0b1222]">Flat {activeResidence.id}</strong>
-                  <span className="mx-1.5 text-[#0b1222]/25">·</span>
-                  <span className="text-[#475569]">
+                  <strong className="font-mono-tech text-white">Flat {activeResidence.id}</strong>
+                  <span className="mx-1.5 text-white/30">·</span>
+                  <span className="text-slate-300">
                     {activeResidence.aspect} · {activeResidence.carpetSqFt} sf ·{" "}
                     {formatINR(activeResidence.priceLakhs)}
                   </span>
@@ -1450,7 +1455,7 @@ export function SpatialTwinExplorer({
                     leaveTour();
                     navigateTo(3, flat, floor, "living");
                   }}
-                  className="btn-shiny inline-flex h-8 items-center gap-1.5 rounded-full bg-gradient-to-r from-[#2563eb] to-[#0284c7] px-3.5 text-xs font-semibold text-white shadow-xs"
+                  className="btn-shiny inline-flex h-8 items-center gap-1.5 rounded-full bg-gradient-to-r from-[#38bdf8] to-[#2563eb] px-3.5 text-xs font-semibold text-white shadow-xs"
                 >
                   <Footprints className="h-3.5 w-3.5" aria-hidden="true" />
                   <span>Walk Inside</span>
@@ -1459,7 +1464,7 @@ export function SpatialTwinExplorer({
             )}
 
             {mode === 3 && (
-              <div className="hud-glass inline-flex items-center gap-0.5 rounded-full p-1">
+              <div className="hud-glass-dark inline-flex items-center gap-0.5 rounded-full p-1">
                 {SUITE_ROOMS.map((room, idx) => {
                   const active = walkRoom.id === room.id;
                   return (
@@ -1468,17 +1473,17 @@ export function SpatialTwinExplorer({
                       type="button"
                       onClick={() => jumpToRoom(room.id)}
                       className={`relative inline-flex items-center gap-1 rounded-full px-2.5 py-1.5 text-[11px] font-semibold transition-colors ${
-                        active ? "text-white" : "text-[#475569] hover:text-[#0b1222]"
+                        active ? "text-[#0b1222]" : "text-slate-300 hover:text-white"
                       }`}
                     >
                       {active && (
                         <motion.span
                           layoutId="walk-room-active-pill"
                           transition={{ type: "spring", stiffness: 360, damping: 28 }}
-                          className="absolute inset-0 rounded-full bg-gradient-to-r from-[#2563eb] to-[#0284c7] shadow-xs"
+                          className="absolute inset-0 rounded-full bg-white shadow-xs"
                         />
                       )}
-                      <span className="font-mono-tech relative z-10 text-[9px] opacity-70">
+                      <span className="font-mono-tech relative z-10 text-[9px] opacity-65">
                         {idx + 1}
                       </span>
                       <span className="relative z-10">{room.shortName}</span>
@@ -1489,23 +1494,23 @@ export function SpatialTwinExplorer({
             )}
           </div>
 
-          {/* Bottom-Right: Dossier / Book / Scroll / Coordinates */}
-          <div className="pointer-events-auto flex items-center gap-2">
+          {/* Bottom-Right: Dossier / Book / Coordinates */}
+          <div className="pointer-events-auto flex items-center gap-1.5">
             {mode > 0 && (
               <>
                 <Link
                   href={`/residences/${activeResidence.id}`}
-                  className="hud-glass inline-flex h-9 items-center gap-1 rounded-full px-3 text-xs font-semibold text-[#0b1222] hover:border-[#2563eb]/35"
+                  className="hud-glass-dark inline-flex h-9 items-center gap-1 rounded-full px-3 text-xs font-semibold text-white hover:border-white/30"
                 >
                   <span>Dossier</span>
-                  <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
+                  <ArrowUpRight className="h-3.5 w-3.5 text-[#38bdf8]" aria-hidden="true" />
                 </Link>
                 <button
                   type="button"
                   onClick={() => onBookUnit(activeResidence.id)}
-                  className="btn-shiny inline-flex h-9 items-center gap-1.5 rounded-full bg-[#0b1222] px-3.5 text-xs font-semibold text-white shadow-sm hover:bg-[#1e293b]"
+                  className="btn-shiny inline-flex h-9 items-center gap-1.5 rounded-full bg-gradient-to-r from-[#2563eb] to-[#0284c7] px-3.5 text-xs font-semibold text-white shadow-sm"
                 >
-                  <Calendar className="h-3.5 w-3.5 text-[#38bdf8]" aria-hidden="true" />
+                  <Calendar className="h-3.5 w-3.5" aria-hidden="true" />
                   <span>Book {activeResidence.id}</span>
                 </button>
               </>
@@ -1513,7 +1518,7 @@ export function SpatialTwinExplorer({
 
             <div
               ref={coordsRef}
-              className="hud-glass font-mono-tech hidden rounded-full px-3 py-2 text-[10.5px] font-medium text-[#64748b] xl:block"
+              className="hud-glass-dark font-mono-tech hidden rounded-full px-3 py-2 text-[10.5px] font-medium text-slate-300 xl:block"
             >
               AZ 32° · ZM 1.00x
             </div>
@@ -1523,7 +1528,7 @@ export function SpatialTwinExplorer({
               aria-label="Scroll to architecture section"
               animate={{ y: [0, 4, 0] }}
               transition={{ repeat: Infinity, duration: 2.2, ease: "easeInOut" }}
-              className="hud-glass hidden h-9 w-9 items-center justify-center rounded-full text-[#0b1222] hover:text-[#2563eb] lg:inline-flex"
+              className="hud-glass-dark hidden h-9 w-9 items-center justify-center rounded-full text-white hover:border-white/30 lg:inline-flex"
             >
               <ChevronDown className="h-4 w-4" aria-hidden="true" />
             </motion.a>
@@ -1571,62 +1576,6 @@ export function SpatialTwinExplorer({
           </div>
         </div>
       </div>
-
-      {/* Floating Residence Card when orbiting a single suite (Mode 2) */}
-      <AnimatePresence>
-        {mode === 2 && (
-          <motion.div
-            key={`hud-context-${mode}-${activeResidence.id}`}
-            initial={{ opacity: 0, y: 12 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: 12 }}
-            transition={{ duration: 0.24 }}
-            className="hud-glass mx-4 my-3 flex flex-wrap items-center justify-between gap-4 rounded-[22px] p-3.5 lg:absolute lg:bottom-20 lg:left-8 lg:z-[5] lg:m-0 lg:min-w-[420px]"
-          >
-            <div className="flex items-center gap-3">
-              <button
-                type="button"
-                onClick={() => {
-                  leaveTour();
-                  navigateTo(1, flat, floor);
-                }}
-                className="inline-flex h-10 items-center gap-1.5 rounded-full border border-[#0b1222]/12 bg-white px-3.5 text-xs font-semibold text-[#0b1222] shadow-2xs hover:bg-[#eff6ff]"
-              >
-                <ArrowLeft className="h-3.5 w-3.5 text-[#2563eb]" aria-hidden="true" />
-                <span>Floor {pad2(floor)}</span>
-              </button>
-              <div>
-                <div className="flex items-center gap-2">
-                  <strong className="font-mono-tech text-sm font-bold text-[#0b1222]">
-                    Flat {activeResidence.id}
-                  </strong>
-                  <span className="font-mono-tech rounded-full bg-[#eff6ff] px-2 py-0.5 text-[10px] font-bold text-[#2563eb]">
-                    {activeResidence.aspect}
-                  </span>
-                </div>
-                <span className="mt-0.5 block text-xs text-[#475569]">
-                  {activeResidence.carpetSqFt} sq.ft · +{activeResidence.elevationM}m ·{" "}
-                  <strong className="font-semibold text-[#0b1222]">
-                    {formatINR(activeResidence.priceLakhs)}
-                  </strong>
-                </span>
-              </div>
-            </div>
-
-            <button
-              type="button"
-              onClick={() => {
-                leaveTour();
-                navigateTo(3, flat, floor, "living");
-              }}
-              className="btn-shiny inline-flex h-10 items-center gap-2 rounded-full bg-gradient-to-r from-[#2563eb] to-[#0284c7] px-4 text-xs font-semibold text-white shadow-[0_12px_28px_rgba(37,99,235,0.34)] transition-transform hover:scale-[1.02]"
-            >
-              <Footprints className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>Walk Inside</span>
-            </button>
-          </motion.div>
-        )}
-      </AnimatePresence>
     </section>
   );
 }
