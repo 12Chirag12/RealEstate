@@ -16,6 +16,7 @@ export interface AranyaTextureSet {
   grassColor: THREE.CanvasTexture;
   tvScreenTex: THREE.CanvasTexture;
   artCanvasTex: THREE.CanvasTexture;
+  contactShadowTex: THREE.CanvasTexture;
   skyTextures: Record<"morning" | "noon" | "golden" | "dusk", THREE.CanvasTexture>;
   dispose: () => void;
 }
@@ -403,6 +404,18 @@ function buildCanvasArtTexture(): THREE.CanvasTexture {
   return tex;
 }
 
+function buildContactShadowTexture(): THREE.CanvasTexture {
+  const [c, ctx] = makeCanvas(256, 256);
+  const g = ctx.createRadialGradient(128, 128, 18, 128, 128, 124);
+  g.addColorStop(0.0, "rgba(11, 18, 34, 0.34)");
+  g.addColorStop(0.45, "rgba(11, 18, 34, 0.14)");
+  g.addColorStop(0.8, "rgba(11, 18, 34, 0.03)");
+  g.addColorStop(1.0, "rgba(11, 18, 34, 0.0)");
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 256, 256);
+  return new THREE.CanvasTexture(c);
+}
+
 function buildSkyTexture(
   topColor: string,
   midColor: string,
@@ -432,12 +445,13 @@ export function createPbrTextureSet(): AranyaTextureSet {
   const grassColor = buildGrassTexture();
   const tvScreenTex = buildTvArtworkTexture();
   const artCanvasTex = buildCanvasArtTexture();
+  const contactShadowTex = buildContactShadowTexture();
 
   const skyTextures = {
-    morning: buildSkyTexture("#9bc5f4", "#dfeaf9", "#f6f8fd"),
-    noon: buildSkyTexture("#7eb7f3", "#dbe9fb", "#f3f6fc"),
-    golden: buildSkyTexture("#7ba2d6", "#f3d8b8", "#fbf4ea"),
-    dusk: buildSkyTexture("#3b558a", "#99aad4", "#e3eaf7"),
+    morning: buildSkyTexture("#a6cbf6", "#e4eefb", "#f6f8fd"),
+    noon: buildSkyTexture("#89bff5", "#e1ecfc", "#f4f7fc"),
+    golden: buildSkyTexture("#82a9da", "#f5dcc0", "#fbf5eb"),
+    dusk: buildSkyTexture("#385185", "#94a6d2", "#e4ebf7"),
   };
 
   const all: THREE.Texture[] = [
@@ -456,6 +470,7 @@ export function createPbrTextureSet(): AranyaTextureSet {
     grassColor,
     tvScreenTex,
     artCanvasTex,
+    contactShadowTex,
     skyTextures.morning,
     skyTextures.noon,
     skyTextures.golden,
@@ -478,6 +493,7 @@ export function createPbrTextureSet(): AranyaTextureSet {
     grassColor,
     tvScreenTex,
     artCanvasTex,
+    contactShadowTex,
     skyTextures,
     dispose: () => {
       all.forEach((t) => t.dispose());

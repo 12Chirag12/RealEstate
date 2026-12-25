@@ -40,7 +40,7 @@ export function ApartmentMiniMap({
 
   return (
     <div
-      className="hud-glass pointer-events-auto w-[248px] rounded-[22px] p-3.5 transition-transform duration-300 hover:[transform:perspective(950px)_rotateX(3deg)_rotateY(-3deg)] [transform:perspective(950px)_rotateX(7deg)_rotateY(-7deg)]"
+      className="hud-glass pointer-events-auto w-[228px] rounded-[20px] p-3 transition-shadow duration-300"
       aria-label="Interactive apartment floor plan mini-map"
     >
       <div className="mb-2.5 flex items-center justify-between">

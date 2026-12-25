@@ -175,8 +175,8 @@ export function SpatialTwinExplorer({
 
     const pinEl = pinRef.current;
     if (pinEl) {
-      const targetFloor = st.hoverFloor || st.floor;
-      const hidePin = st.mode !== 0 || st.spin || st.tour >= 0;
+      const targetFloor = st.hoverFloor;
+      const hidePin = st.mode !== 0 || st.spin || st.tour >= 0 || targetFloor <= 0;
       pinEl.hidden = hidePin;
       if (!hidePin) {
         const [wx, wy, wz] = engine.getFloorEdgePoint(targetFloor);
@@ -793,7 +793,7 @@ export function SpatialTwinExplorer({
               })}
             </div>
 
-            {/* Solar Time Presets with Atmospheric Icons */}
+            {/* Solar Time Presets (compact icon + label) */}
             <div
               role="group"
               aria-label="Solar time of day"
@@ -807,6 +807,7 @@ export function SpatialTwinExplorer({
                     key={key}
                     type="button"
                     aria-pressed={active}
+                    title={SUN_PRESETS[key].shortLabel}
                     onClick={() => onSunPresetChange(key)}
                     className={`relative inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-semibold transition-colors ${
                       active ? "text-white" : "text-[#475569] hover:text-[#0b1222]"
@@ -820,50 +821,30 @@ export function SpatialTwinExplorer({
                       />
                     )}
                     <SunIcon
-                      className={`relative z-10 h-3 w-3 ${active ? "text-[#38bdf8]" : "text-[#64748b]"}`}
+                      className={`relative z-10 h-3.5 w-3.5 ${active ? "text-[#38bdf8]" : "text-[#64748b]"}`}
                       aria-hidden="true"
                     />
-                    <span className="relative z-10">{SUN_PRESETS[key].shortLabel}</span>
+                    <span className="relative z-10 hidden md:inline">{SUN_PRESETS[key].shortLabel}</span>
                   </button>
                 );
               })}
             </div>
 
-            {/* Render Mode Toggle */}
-            <div
-              role="group"
-              aria-label="Visualization style"
-              className="hud-glass hidden items-center gap-0.5 rounded-full p-1 md:inline-flex"
+            {/* Compact CAD Toggle */}
+            <button
+              type="button"
+              aria-pressed={renderMode === "blueprint"}
+              onClick={() => setRenderMode((prev) => (prev === "arch" ? "blueprint" : "arch"))}
+              title="Toggle Wireframe CAD edges"
+              className={`hidden items-center gap-1.5 rounded-full px-3 py-1.5 text-[11px] font-semibold transition-all md:inline-flex ${
+                renderMode === "blueprint"
+                  ? "bg-[#2563eb] text-white shadow-sm"
+                  : "hud-glass text-[#475569] hover:text-[#0b1222]"
+              }`}
             >
-              {(
-                [
-                  { id: "arch", label: "3D Studio" },
-                  { id: "blueprint", label: "CAD Edges" },
-                ] as const
-              ).map((item) => {
-                const active = renderMode === item.id;
-                return (
-                  <button
-                    key={item.id}
-                    type="button"
-                    aria-pressed={active}
-                    onClick={() => setRenderMode(item.id)}
-                    className={`relative rounded-full px-2.5 py-1 text-[11px] font-semibold transition-colors ${
-                      active ? "text-white" : "text-[#475569] hover:text-[#0b1222]"
-                    }`}
-                  >
-                    {active && (
-                      <motion.span
-                        layoutId="render-pill-bg"
-                        transition={{ type: "spring", stiffness: 360, damping: 30 }}
-                        className="absolute inset-0 rounded-full bg-[#2563eb]"
-                      />
-                    )}
-                    <span className="relative z-10">{item.label}</span>
-                  </button>
-                );
-              })}
-            </div>
+              <Layers className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>CAD</span>
+            </button>
           </div>
 
           <div className="pointer-events-auto flex items-center gap-2">
@@ -919,7 +900,7 @@ export function SpatialTwinExplorer({
           </div>
         </motion.div>
 
-        {/* Box-Free Floating Spatial Typography on Left (Mode 0: Full Block) */}
+        {/* Clean Floating Hero Composition on Left (Mode 0: Full Block) */}
         <AnimatePresence>
           {mode === 0 && (
             <motion.div
@@ -928,81 +909,39 @@ export function SpatialTwinExplorer({
               animate={{ opacity: 1, x: 0 }}
               exit={{ opacity: 0, x: -18 }}
               transition={{ duration: 0.4, ease: [0.22, 1, 0.36, 1] }}
-              className="pointer-events-none hidden lg:absolute lg:bottom-24 lg:left-8 lg:z-[4] lg:flex lg:max-w-[380px] lg:flex-col"
+              className="pointer-events-none hidden lg:absolute lg:bottom-24 lg:left-8 lg:z-[4] lg:flex lg:max-w-[360px] lg:flex-col"
             >
-              <div className="hud-glass mb-4 inline-flex w-fit items-center gap-2.5 rounded-full px-3.5 py-1.5">
-                <span className="h-2 w-2 animate-pulse rounded-full bg-[#2563eb] shadow-[0_0_10px_#2563eb]" />
-                <span className="font-mono-tech text-[10.5px] font-semibold uppercase tracking-[0.16em] text-[#0b1222]">
-                  Tower A · +{activeResidence.elevationM}m · {activeResidence.tier}
+              <div className="mb-3 inline-flex w-fit items-center gap-2">
+                <span className="h-2 w-2 animate-pulse rounded-full bg-[#2563eb] shadow-[0_0_8px_#2563eb]" />
+                <span className="font-mono-tech text-[10.5px] font-semibold uppercase tracking-[0.18em] text-[#2563eb]">
+                  Tower A · Palghar · 12 Levels
                 </span>
               </div>
 
-              <h1 className="text-[48px] font-bold leading-[0.96] tracking-[-0.04em] text-[#0b1222] xl:text-[58px]">
+              <h1 className="text-[48px] font-bold leading-[0.96] tracking-[-0.04em] text-[#0b1222] xl:text-[56px]">
                 Aranya
                 <span className="font-serif-display block bg-gradient-to-r from-[#2563eb] via-[#0284c7] to-[#06b6d4] bg-clip-text font-normal italic text-transparent">
                   Residences
                 </span>
               </h1>
 
-              <p className="mt-4 border-l-2 border-[#2563eb]/45 pl-3.5 text-[13.5px] leading-relaxed text-[#475569]">
-                Orbit the entire coastal block in photorealistic PBR WebGL, inspect any floorplate, or step directly inside a corner 2 BHK suite.
+              <p className="mt-3.5 text-[13.5px] leading-relaxed text-[#475569]">
+                Drag to orbit the block, click any floor to inspect its layout, or step inside a furnished 2 BHK.
               </p>
 
-              <div className="font-mono-tech mt-5 flex items-center gap-4 border-t border-[#0b1222]/10 pt-3.5 text-[11px] font-semibold uppercase tracking-wider text-[#0b1222]">
-                <span>
-                  12 <em className="not-italic text-[#64748b]">Levels</em>
-                </span>
-                <span className="text-[#0b1222]/20">/</span>
-                <span>
-                  48 <em className="not-italic text-[#64748b]">Suites</em>
-                </span>
-                <span className="text-[#0b1222]/20">/</span>
-                <span className="text-[#2563eb]">PBR Walkthrough</span>
-              </div>
-
-              {/* Dual Action Spatial Pill Dock */}
+              {/* Simple Dual Action Pill Dock */}
               <div className="pointer-events-auto mt-5 flex flex-wrap items-center gap-2.5">
-                <div className="hud-glass-dark inline-flex items-center gap-1 rounded-full p-1 text-white">
-                  <button
-                    type="button"
-                    aria-label="Previous floor"
-                    onClick={() => {
-                      const nextF = floor > 1 ? floor - 1 : 12;
-                      stateRef.current.floor = nextF;
-                      setFloor(nextF);
-                      webglRef.current?.setHover(nextF, 0);
-                      syncFloatingOverlays();
-                    }}
-                    className="grid h-8 w-8 place-items-center rounded-full text-slate-300 transition-colors hover:bg-white/12 hover:text-white"
-                  >
-                    <ChevronLeft className="h-4 w-4" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      leaveTour();
-                      navigateTo(1, flat, floor);
-                    }}
-                    className="inline-flex h-8 items-center gap-1.5 rounded-full bg-white/12 px-3 text-xs font-semibold text-white transition-colors hover:bg-white/20"
-                  >
-                    <Layers className="h-3.5 w-3.5 text-[#38bdf8]" aria-hidden="true" />
-                    <span>Floor {pad2(floor)}</span>
-                  </button>
-                  <button
-                    type="button"
-                    aria-label="Next floor"
-                    onClick={() => {
-                      const nextF = floor < 12 ? floor + 1 : 1;
-                      stateRef.current.floor = nextF;
-                      setFloor(nextF);
-                      webglRef.current?.setHover(nextF, 0);
-                      syncFloatingOverlays();
-                    }}
-                    className="grid h-8 w-8 place-items-center rounded-full text-slate-300 transition-colors hover:bg-white/12 hover:text-white"
-                  >
-                    <ChevronRight className="h-4 w-4" />
-                  </button>
-                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    leaveTour();
+                    navigateTo(1, flat, floor);
+                  }}
+                  className="hud-glass-dark inline-flex h-10 items-center gap-2 rounded-full px-4 text-xs font-semibold text-white transition-transform hover:scale-[1.02]"
+                >
+                  <Layers className="h-3.5 w-3.5 text-[#38bdf8]" aria-hidden="true" />
+                  <span>Explore Floor {pad2(floor)}</span>
+                </button>
 
                 <button
                   type="button"
@@ -1010,15 +949,15 @@ export function SpatialTwinExplorer({
                     leaveTour();
                     navigateTo(3, flat, floor, "living");
                   }}
-                  className="btn-shiny inline-flex h-10 items-center gap-2 rounded-full bg-gradient-to-r from-[#2563eb] to-[#0284c7] px-4.5 text-xs font-semibold text-white shadow-[0_14px_32px_rgba(37,99,235,0.36)] transition-transform hover:scale-[1.02]"
+                  className="btn-shiny inline-flex h-10 items-center gap-2 rounded-full bg-gradient-to-r from-[#2563eb] to-[#0284c7] px-4.5 text-xs font-semibold text-white shadow-[0_14px_32px_rgba(37,99,235,0.34)] transition-transform hover:scale-[1.02]"
                 >
                   <Footprints className="h-4 w-4" aria-hidden="true" />
                   <span>Walk Flat {activeResidence.id}</span>
                 </button>
               </div>
 
-              {/* Game Camera Angle Selector Capsule for Full Block Exploration */}
-              <div className="hud-glass pointer-events-auto mt-3 inline-flex w-fit items-center gap-1 rounded-full p-1">
+              {/* Minimal Block Camera Viewpoints */}
+              <div className="hud-glass pointer-events-auto mt-3 inline-flex w-fit items-center gap-0.5 rounded-full p-1">
                 {BLOCK_VIEWS.map((view) => {
                   const active = blockAngle === view.id;
                   const ViewIcon = view.Icon;
@@ -1033,10 +972,10 @@ export function SpatialTwinExplorer({
                         setBlockAngle(view.id);
                         webglRef.current?.focusBlockAngle(view.id);
                       }}
-                      className={`font-mono-tech inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[10px] font-semibold uppercase tracking-wider transition-all ${
+                      className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[10.5px] font-semibold transition-all ${
                         active
-                          ? "bg-[#2563eb] text-white shadow-xs"
-                          : "text-[#475569] hover:bg-white hover:text-[#0b1222]"
+                          ? "bg-[#0b1222] text-white shadow-xs"
+                          : "text-[#475569] hover:text-[#0b1222]"
                       }`}
                     >
                       <ViewIcon className="h-3 w-3" aria-hidden="true" />
@@ -1049,7 +988,7 @@ export function SpatialTwinExplorer({
           )}
         </AnimatePresence>
 
-        {/* Right-Edge Sculpted 3D Elevation Floor Scrubber (Mode 0) */}
+        {/* Right-Edge Slim Elevation Floor Scrubber (Mode 0) */}
         <AnimatePresence>
           {mode === 0 && (
             <motion.aside
@@ -1059,23 +998,18 @@ export function SpatialTwinExplorer({
               exit={{ opacity: 0, x: 16 }}
               transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
               aria-label="Tower A 12-floor quick selector"
-              className="hud-glass pointer-events-auto absolute right-4 top-1/2 z-[5] hidden w-[132px] -translate-y-1/2 flex-col gap-1.5 rounded-[22px] p-2.5 transition-transform duration-300 hover:[transform:translateY(-50%)_perspective(950px)_rotateY(-4deg)] [transform:translateY(-50%)_perspective(950px)_rotateY(-8deg)] md:flex lg:right-8"
+              className="hud-glass pointer-events-auto absolute right-4 top-1/2 z-[5] hidden w-[68px] -translate-y-1/2 flex-col gap-1 rounded-[20px] p-1.5 md:flex lg:right-8"
             >
               {(() => {
                 const displayF = hoverFloor || floor;
                 const displayRes = getResidenceByFloorUnit(displayF, flat || 1);
                 return (
-                  <div className="mb-1 border-b border-[#0b1222]/10 px-1.5 pb-2">
-                    <div className="flex items-center justify-between text-[9px]">
-                      <span className="font-mono-tech font-bold uppercase tracking-[0.14em] text-[#2563eb]">
-                        Level {pad2(displayF)}
-                      </span>
-                      <span className="font-mono-tech font-semibold text-[#64748b]">
-                        +{displayRes.elevationM}m
-                      </span>
-                    </div>
-                    <span className="mt-0.5 block text-[11px] font-semibold text-[#0b1222]">
-                      From {formatINR(displayRes.priceLakhs)}
+                  <div className="border-b border-[#0b1222]/10 px-1 pb-1.5 pt-0.5 text-center">
+                    <span className="font-mono-tech block text-[9.5px] font-bold text-[#2563eb]">
+                      +{displayRes.elevationM}m
+                    </span>
+                    <span className="font-mono-tech block text-[9px] font-semibold text-[#64748b]">
+                      {formatINR(displayRes.priceLakhs)}
                     </span>
                   </div>
                 );
@@ -1113,18 +1047,16 @@ export function SpatialTwinExplorer({
                           : "text-[#64748b] hover:bg-white/80 hover:text-[#0b1222]"
                       }`}
                     >
-                      <span>F{pad2(lvl)}</span>
-                      <span className="flex items-center gap-1.5">
-                        <span
-                          className={`h-1 rounded-full transition-all ${
-                            isSelected
-                              ? "w-5 bg-[#38bdf8]"
-                              : isHovered
-                              ? "w-4 bg-[#2563eb]"
-                              : "w-2 bg-[#cbd5e1]"
-                          }`}
-                        />
-                      </span>
+                      <span>{pad2(lvl)}</span>
+                      <span
+                        className={`h-1.5 w-1.5 rounded-full transition-all ${
+                          isSelected
+                            ? "bg-[#38bdf8]"
+                            : isHovered
+                            ? "bg-[#2563eb]"
+                            : "bg-[#cbd5e1]"
+                        }`}
+                      />
                     </button>
                   );
                 })}
@@ -1244,37 +1176,34 @@ export function SpatialTwinExplorer({
                 <span className="absolute bottom-0 right-0 h-5 w-5 border-b-2 border-r-2 border-[#0b1222]/20" />
               </div>
 
-              {/* Top-Left 3D Room Telemetry & Wing Switcher */}
+              {/* Top-Left Crisp Room Telemetry & Wing Switcher */}
               <motion.div
                 key="walk-room-telemetry"
                 initial={{ opacity: 0, x: -16 }}
                 animate={{ opacity: 1, x: 0 }}
                 exit={{ opacity: 0, x: -16 }}
                 transition={{ duration: 0.28 }}
-                className="hud-glass pointer-events-auto absolute left-4 top-[134px] z-[5] w-[min(328px,calc(100vw-32px))] rounded-[22px] p-4 transition-transform duration-300 hover:[transform:perspective(950px)_rotateX(2deg)_rotateY(2deg)] [transform:perspective(950px)_rotateX(4deg)_rotateY(6deg)] lg:left-8"
+                className="hud-glass pointer-events-auto absolute left-4 top-[132px] z-[5] w-[min(300px,calc(100vw-32px))] rounded-[20px] p-4 lg:left-8"
               >
                 <div className="flex items-center justify-between gap-2">
                   <span className="font-mono-tech inline-flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.16em] text-[#2563eb]">
                     <span className="h-2 w-2 animate-pulse rounded-full bg-[#2563eb] shadow-[0_0_8px_#2563eb]" />
-                    Inside Flat {activeResidence.id}
+                    Flat {activeResidence.id} · {activeResidence.aspect}
                   </span>
-                  <span className="font-mono-tech rounded-full bg-[#eff6ff] px-2 py-0.5 text-[10px] font-semibold text-[#1d4ed8]">
-                    +{activeResidence.elevationM} m
+                  <span className="font-mono-tech text-[10px] font-semibold text-[#64748b]">
+                    +{activeResidence.elevationM}m
                   </span>
                 </div>
 
-                <h2 className="font-serif-display mt-2 text-[26px] leading-[1.08] text-[#0b1222]">
+                <h2 className="font-serif-display mt-1.5 text-[24px] leading-[1.08] text-[#0b1222]">
                   {walkRoom.name}
                 </h2>
-                <p className="mt-1 text-xs font-medium text-[#0284c7]">
-                  {walkRoom.areaSqFt} sq.ft · {walkRoom.dimensions} · {activeResidence.aspect} Wing
-                </p>
-                <p className="mt-1.5 text-[11.5px] leading-relaxed text-[#475569]">
-                  {walkRoom.description}
+                <p className="mt-0.5 text-xs font-medium text-[#475569]">
+                  {walkRoom.areaSqFt} sq.ft · {walkRoom.dimensions}
                 </p>
 
                 {/* Floor & Wing Switcher while standing inside */}
-                <div className="mt-3.5 flex flex-wrap items-center justify-between gap-2 border-t border-[#0b1222]/10 pt-3">
+                <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-[#0b1222]/10 pt-2.5">
                   <div className="inline-flex items-center gap-1 rounded-full bg-white/85 p-0.5 shadow-inner">
                     <button
                       type="button"
@@ -1684,7 +1613,7 @@ export function SpatialTwinExplorer({
         </div>
       </div>
 
-      {/* Floating 3D Residence Showcase Card when orbiting a single suite (Mode 2) */}
+      {/* Floating Residence Card when orbiting a single suite (Mode 2) */}
       <AnimatePresence>
         {mode === 2 && (
           <motion.div
@@ -1693,7 +1622,7 @@ export function SpatialTwinExplorer({
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: 12 }}
             transition={{ duration: 0.24 }}
-            className="hud-glass mx-4 my-3 flex flex-wrap items-center justify-between gap-4 rounded-[24px] p-4 lg:absolute lg:bottom-20 lg:left-8 lg:z-[5] lg:m-0 lg:min-w-[440px] lg:[transform:perspective(950px)_rotateX(3deg)_rotateY(4deg)]"
+            className="hud-glass mx-4 my-3 flex flex-wrap items-center justify-between gap-4 rounded-[22px] p-3.5 lg:absolute lg:bottom-20 lg:left-8 lg:z-[5] lg:m-0 lg:min-w-[420px]"
           >
             <div className="flex items-center gap-3">
               <button

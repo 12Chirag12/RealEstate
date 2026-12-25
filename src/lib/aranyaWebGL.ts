@@ -136,6 +136,7 @@ export class AranyaWebGLScene {
     warmGlow: THREE.MeshStandardMaterial;
     mirror: THREE.MeshStandardMaterial;
     ceiling: THREE.MeshStandardMaterial;
+    contactShadow: THREE.MeshBasicMaterial;
     cadEdge: THREE.LineBasicMaterial;
   };
 
@@ -304,11 +305,12 @@ export class AranyaWebGLScene {
         color: "#a5d8e6",
         transparent: true,
         opacity: 0.3,
-        roughness: 0.06,
+        roughness: 0.05,
         metalness: 0.08,
-        reflectivity: 0.92,
+        reflectivity: 0.94,
         clearcoat: 1.0,
         clearcoatRoughness: 0.04,
+        envMapIntensity: 1.45,
         depthWrite: false,
       }),
       water: new THREE.MeshPhysicalMaterial({
@@ -382,6 +384,12 @@ export class AranyaWebGLScene {
         roughness: 0.85,
         side: THREE.DoubleSide,
       }),
+      contactShadow: new THREE.MeshBasicMaterial({
+        map: this.textures.contactShadowTex,
+        transparent: true,
+        opacity: 0.65,
+        depthWrite: false,
+      }),
       cadEdge: new THREE.LineBasicMaterial({
         color: "#2563eb",
         transparent: true,
@@ -396,14 +404,15 @@ export class AranyaWebGLScene {
     this.sunLight = new THREE.DirectionalLight("#fffaf0", 1.75);
     this.sunLight.castShadow = true;
     this.sunLight.shadow.mapSize.set(2048, 2048);
-    this.sunLight.shadow.camera.near = 5;
-    this.sunLight.shadow.camera.far = 165;
-    const d = 38;
+    this.sunLight.shadow.camera.near = 4;
+    this.sunLight.shadow.camera.far = 195;
+    const d = 54;
     this.sunLight.shadow.camera.left = -d;
     this.sunLight.shadow.camera.right = d;
-    this.sunLight.shadow.camera.top = d + 18;
+    this.sunLight.shadow.camera.top = d + 16;
     this.sunLight.shadow.camera.bottom = -d;
-    this.sunLight.shadow.bias = -0.0005;
+    this.sunLight.shadow.bias = -0.00025;
+    this.sunLight.shadow.normalBias = 0.024;
     this.scene.add(this.sunLight);
 
     this.fillLight = new THREE.DirectionalLight("#dbeafe", 0.55);
@@ -531,10 +540,18 @@ export class AranyaWebGLScene {
     parent.add(g);
   }
 
+  private addContactShadow(parent: THREE.Object3D, x: number, y: number, z: number, w: number, d: number) {
+    const plane = new THREE.Mesh(new THREE.PlaneGeometry(w, d), this.mats.contactShadow);
+    plane.rotation.x = -Math.PI / 2;
+    plane.position.set(x, y, z);
+    parent.add(plane);
+  }
+
   private addArchitecturalCar(parent: THREE.Object3D, x: number, yBase: number, z: number, rotY: number) {
     const g = new THREE.Group();
     g.position.set(x, yBase, z);
     g.rotation.y = rotY;
+    this.addContactShadow(g, 0, 0.015, 0, 2.5, 5.1);
     const body = this.mats.slab;
     const cabinGlass = this.mats.slate;
     this.addRoundedBox(g, 0, 0.14, 0, 1.85, 0.62, 4.35, body, 0.14);
@@ -581,9 +598,9 @@ export class AranyaWebGLScene {
   }
 
   private buildSiteBlock() {
-    // Masterplan ground plane & subtle block roads
+    // Masterplan ground plane & subtle coastal horizon fade
     const ground = new THREE.Mesh(
-      new THREE.PlaneGeometry(340, 340),
+      new THREE.CircleGeometry(280, 48),
       new THREE.MeshStandardMaterial({ color: "#eef2f9", roughness: 0.96, metalness: 0.0 })
     );
     ground.rotation.x = -Math.PI / 2;
@@ -592,12 +609,12 @@ export class AranyaWebGLScene {
     this.siteGroup.add(ground);
 
     // Subtle 3D architectural grid on ground plane
-    const grid = new THREE.GridHelper(180, 45, 0x93c5fd, 0xdbeafe);
-    grid.position.y = -0.31;
+    const grid = new THREE.GridHelper(150, 38, 0x93c5fd, 0xdbeafe);
+    grid.position.y = -0.325;
     const gridMats = Array.isArray(grid.material) ? grid.material : [grid.material];
     gridMats.forEach((m) => {
       m.transparent = true;
-      m.opacity = 0.45;
+      m.opacity = 0.28;
     });
     this.siteGroup.add(grid);
 
@@ -608,7 +625,7 @@ export class AranyaWebGLScene {
       color: "#e6ecf5",
       roughness: 0.88,
       transparent: true,
-      opacity: 0.85,
+      opacity: 0.82,
     });
     const neighborPads: [number, number, number, number, number][] = [
       [-34, 16, 12, 10, 12],
@@ -619,7 +636,6 @@ export class AranyaWebGLScene {
     ];
     for (const [nx, nz, nw, nh, nd] of neighborPads) {
       this.addBox(this.siteGroup, nx, -0.32, nz, nw, nh, nd, neighborMat, { castShadow: false, addWire: true });
-      // Subtle floor bands so neighboring block context reads with architectural scale
       for (let ly = 3.2; ly < nh - 1; ly += 3.2) {
         this.addBox(this.siteGroup, nx, -0.32 + ly, nz, nw + 0.14, 0.14, nd + 0.14, this.mats.slab, {
           castShadow: false,
@@ -627,27 +643,20 @@ export class AranyaWebGLScene {
       }
     }
 
-    // Distant Arabian Sea horizon band (-X/+Z coastal vista) & subtle Palghar green ridge (+X)
-    const seaHorizon = new THREE.Mesh(
-      new THREE.PlaneGeometry(180, 340),
-      new THREE.MeshStandardMaterial({ color: "#cfe8f6", roughness: 0.25, metalness: 0.12 })
-    );
-    seaHorizon.rotation.x = -Math.PI / 2;
-    seaHorizon.position.set(-145, -0.29, 20);
-    this.siteGroup.add(seaHorizon);
-
-    const hillMat = new THREE.MeshStandardMaterial({ color: "#dbe6d8", roughness: 0.95 });
+    // Soft coastal hillside silhouettes along far eastern horizon
+    const hillMat = new THREE.MeshStandardMaterial({ color: "#dce6da", roughness: 0.96 });
     for (const [hx, hz, hr] of [
       [118, -32, 26],
       [126, 18, 32],
       [112, 62, 22],
     ]) {
-      const hill = new THREE.Mesh(new THREE.ConeGeometry(hr, hr * 0.55, 7), hillMat);
-      hill.position.set(hx, hr * 0.24 - 0.34, hz);
+      const hill = new THREE.Mesh(new THREE.ConeGeometry(hr, hr * 0.52, 8), hillMat);
+      hill.position.set(hx, hr * 0.22 - 0.34, hz);
       this.siteGroup.add(hill);
     }
 
-    // Site plinth & courtyard
+    // Site plinth ambient contact shadow & courtyard base
+    this.addContactShadow(this.siteGroup, 0, -0.326, 0, 44, 38);
     this.addBox(this.siteGroup, 0, -0.32, 0, 36.6, 0.39, 31.6, this.mats.stone, { addWire: true });
     this.addBox(this.siteGroup, 0, 0.07, 0, 35.8, 0.05, 30.8, this.mats.balconyTile, { castShadow: false });
     this.addBox(this.siteGroup, 0, 0.12, 0, 27, 0.1, 23, this.mats.stone, { castShadow: false });
@@ -987,6 +996,7 @@ export class AranyaWebGLScene {
       [6.49, this.mats.fabricSand],
     ] as const) {
       B(10.12, bz, 2.98, 3.14, 0.06, 0.03, this.mats.stone, { castShadow: false }); // woven rug
+      this.addContactShadow(parent, 10.62 * sx, 0.095, bz * sz, 2.75, 2.35);
       this.addRoundedBox(parent, 10.62 * sx, 0.09, bz * sz, 2.35, 0.42, 1.98, this.mats.slab, 0.08);
       B(11.79, bz, 0.14, 2.25, 0.09, 1.08, this.mats.teak); // headboard
       this.addRoundedBox(parent, 10.18 * sx, 0.5, bz * sz, 1.48, 0.09, 2.02, spreadMat, 0.04); // duvet
@@ -1009,11 +1019,11 @@ export class AranyaWebGLScene {
       }
     }
 
-    // Modular Kitchen (Statuario Marble Countertop + Island) + Common Bath
+    // Modular Kitchen (Statuario Marble Countertop + Zero-Overlap Peninsula) + Common Bath
     B(3.29, 0.52, 3.16, 0.64, 0.06, 0.82, this.mats.teak);
-    B(3.29, 0.52, 3.22, 0.7, 0.88, 0.06, this.mats.marble); // marble rear slab
-    B(4.58, 1.72, 0.62, 1.72, 0.06, 0.82, this.mats.teak);
-    B(4.58, 1.72, 0.68, 1.78, 0.88, 0.06, this.mats.marble); // marble peninsula counter
+    B(3.29, 0.52, 3.22, 0.7, 0.88, 0.06, this.mats.marble); // rear counter slab (lz 0.17..0.87)
+    B(4.58, 1.78, 0.62, 1.82, 0.06, 0.82, this.mats.teak); // peninsula base (starts cleanly at lz=0.87)
+    B(4.58, 1.78, 0.68, 1.82, 0.88, 0.06, this.mats.marble); // marble peninsula counter
     B(2.65, 0.52, 0.91, 0.52, 0.94, 0.03, this.mats.slate); // induction hob
     if (fullHeight) {
       B(3.29, 0.42, 3.2, 0.44, 1.55, 0.75, this.mats.teak); // upper wall cabinets
@@ -1026,6 +1036,7 @@ export class AranyaWebGLScene {
     B(5.62, 2.06, 0.75, 0.96, 0.08, 0.68, this.mats.slab);
 
     // Dining Table & Curved Upholstered Chairs
+    this.addContactShadow(parent, 3.4 * sx, 0.065, 2.82 * sz, 1.9, 1.5);
     B(3.4, 2.82, 1.44, 0.86, 0.72, 0.06, this.mats.marble);
     B(3.4, 2.82, 0.52, 0.34, 0.06, 0.66, this.mats.teak);
     for (const dx of [-1, 1]) {
@@ -1038,12 +1049,14 @@ export class AranyaWebGLScene {
       }
     }
 
-    // Living Lounge (Textured Rug, Beveled L-Sofa, Throw Pillows, Round Travertine Table, OLED TV)
+    // Living Lounge (Textured Rug, Beveled Zero-Overlap L-Sofa, Round Travertine Table, OLED TV)
     B(4.86, 6.42, 4.4, 3.27, 0.06, 0.03, this.mats.stone, { castShadow: false });
-    this.addRoundedBox(parent, 3.33 * sx, 0.09, 6.48 * sz, 1.12, 0.4, 3.04, this.mats.fabricSage, 0.07);
-    this.addRoundedBox(parent, 2.82 * sx, 0.34, 6.48 * sz, 0.24, 0.56, 3.04, this.mats.fabricSage, 0.06);
+    this.addContactShadow(parent, 3.41 * sx, 0.095, 6.48 * sz, 1.42, 3.42);
+    this.addContactShadow(parent, 5.27 * sx, 0.095, 6.44 * sz, 1.65, 1.65);
+    this.addRoundedBox(parent, 3.41 * sx, 0.09, 6.48 * sz, 0.96, 0.4, 3.04, this.mats.fabricSage, 0.07);
+    this.addRoundedBox(parent, 2.82 * sx, 0.12, 6.48 * sz, 0.24, 0.78, 3.04, this.mats.fabricSage, 0.06);
     for (let j = -1; j <= 1; j++) {
-      this.addRoundedBox(parent, 3.42 * sx, 0.49, (6.48 + j * 0.97) * sz, 0.86, 0.15, 0.88, this.mats.fabricSand, 0.05);
+      this.addRoundedBox(parent, 3.46 * sx, 0.49, (6.48 + j * 0.97) * sz, 0.84, 0.15, 0.88, this.mats.fabricSand, 0.05);
     }
     // Round travertine coffee table + ceramic centerpiece vase
     const coffeeTop = new THREE.Mesh(new THREE.CylinderGeometry(0.68, 0.68, 0.08, 28), this.mats.marble);
@@ -1113,8 +1126,14 @@ export class AranyaWebGLScene {
       B(4.28, 8.34, 0.48, 0.12, 0.08, CLEAR_WALL_H - 0.22, this.mats.linenWhite, { castShadow: false });
       B(7.22, 8.34, 0.48, 0.12, 0.08, CLEAR_WALL_H - 0.22, this.mats.linenWhite, { castShadow: false });
 
-      // Architectural ceiling slab over apartment (leaves balcony open to the sky!)
+      // Architectural coffered ceiling slab + warm cove recess over Living Lounge
       B(6.75, 4.28, 10.6, 8.6, CLEAR_WALL_H + 0.04, 0.14, this.mats.ceiling, {
+        castShadow: false,
+      });
+      B(4.86, 6.42, 4.2, 3.2, CLEAR_WALL_H - 0.02, 0.05, this.mats.warmGlow, {
+        castShadow: false,
+      });
+      B(4.86, 6.42, 3.85, 2.85, CLEAR_WALL_H - 0.03, 0.06, this.mats.ceiling, {
         castShadow: false,
       });
 
