@@ -1,0 +1,486 @@
+import * as THREE from "three";
+
+export interface AranyaTextureSet {
+  poolTex: THREE.CanvasTexture;
+  oakColor: THREE.CanvasTexture;
+  oakBump: THREE.CanvasTexture;
+  travertineColor: THREE.CanvasTexture;
+  travertineBump: THREE.CanvasTexture;
+  marbleColor: THREE.CanvasTexture;
+  teakColor: THREE.CanvasTexture;
+  teakBump: THREE.CanvasTexture;
+  fabricColor: THREE.CanvasTexture;
+  fabricBump: THREE.CanvasTexture;
+  paverColor: THREE.CanvasTexture;
+  paverBump: THREE.CanvasTexture;
+  grassColor: THREE.CanvasTexture;
+  tvScreenTex: THREE.CanvasTexture;
+  artCanvasTex: THREE.CanvasTexture;
+  skyTextures: Record<"morning" | "noon" | "golden" | "dusk", THREE.CanvasTexture>;
+  dispose: () => void;
+}
+
+function makeRng(seed: number) {
+  let s = seed >>> 0;
+  return () => {
+    s = (s * 1664525 + 1013904223) >>> 0;
+    return s / 0xffffffff;
+  };
+}
+
+function configureRepeat(
+  c: HTMLCanvasElement,
+  rx: number,
+  ry: number,
+  isColor = true
+): THREE.CanvasTexture {
+  const tex = new THREE.CanvasTexture(c);
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(rx, ry);
+  if (isColor) tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 4;
+  return tex;
+}
+
+function makeCanvas(w: number, h: number): [HTMLCanvasElement, CanvasRenderingContext2D] {
+  const c = document.createElement("canvas");
+  c.width = w;
+  c.height = h;
+  const ctx = c.getContext("2d")!;
+  return [c, ctx];
+}
+
+function buildPoolTexture(): THREE.CanvasTexture {
+  const [c, ctx] = makeCanvas(512, 512);
+  const grad = ctx.createLinearGradient(0, 0, 512, 512);
+  grad.addColorStop(0, "#0ea5e9");
+  grad.addColorStop(0.45, "#14b8a6");
+  grad.addColorStop(1, "#0284c7");
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, 512, 512);
+
+  // Subtle submerged mosaic pool tile grid
+  ctx.strokeStyle = "rgba(255,255,255,0.09)";
+  ctx.lineWidth = 1;
+  for (let i = 0; i < 512; i += 16) {
+    ctx.beginPath();
+    ctx.moveTo(i, 0);
+    ctx.lineTo(i, 512);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(0, i);
+    ctx.lineTo(512, i);
+    ctx.stroke();
+  }
+
+  // Sunlit caustic shimmer rings
+  const rng = makeRng(101);
+  for (let i = 0; i < 85; i++) {
+    const x = rng() * 512;
+    const y = rng() * 512;
+    const rx = 18 + rng() * 36;
+    const ry = 7 + rng() * 14;
+    ctx.strokeStyle = `rgba(224, 247, 255, ${(0.12 + rng() * 0.22).toFixed(2)})`;
+    ctx.lineWidth = 1.5 + rng() * 1.5;
+    ctx.beginPath();
+    ctx.ellipse(x, y, rx, ry, rng() * 0.5, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+  return configureRepeat(c, 2, 5, true);
+}
+
+function buildOakPair(): [THREE.CanvasTexture, THREE.CanvasTexture] {
+  const [c, ctx] = makeCanvas(512, 512);
+  const [b, bctx] = makeCanvas(512, 512);
+  const rng = makeRng(204);
+
+  ctx.fillStyle = "#d9b68c";
+  ctx.fillRect(0, 0, 512, 512);
+  bctx.fillStyle = "#909090";
+  bctx.fillRect(0, 0, 512, 512);
+
+  const plankH = 32;
+  const tones = ["#dec099", "#d6b081", "#cfa776", "#e4c9a5", "#c99f6d"];
+
+  for (let row = 0; row < 512 / plankH; row++) {
+    const y = row * plankH;
+    const offset = ((row * 137) % 512);
+    const cuts = [offset, (offset + 256) % 512];
+    cuts.sort((a, bVal) => a - bVal);
+    const segs = [0, ...cuts, 512];
+
+    for (let s = 0; s < segs.length - 1; s++) {
+      const x0 = segs[s];
+      const w = segs[s + 1] - x0;
+      if (w <= 2) continue;
+      ctx.fillStyle = tones[Math.floor(rng() * tones.length)];
+      ctx.fillRect(x0, y, w, plankH - 1);
+
+      // Fine organic wood grain streaks
+      for (let g = 0; g < 16; g++) {
+        const gy = y + 2 + rng() * (plankH - 4);
+        ctx.strokeStyle =
+          rng() > 0.5 ? "rgba(120, 74, 34, 0.11)" : "rgba(255, 245, 228, 0.13)";
+        ctx.lineWidth = 0.8 + rng() * 1.1;
+        ctx.beginPath();
+        ctx.moveTo(x0, gy);
+        ctx.bezierCurveTo(
+          x0 + w * 0.33,
+          gy + (rng() - 0.5) * 3,
+          x0 + w * 0.66,
+          gy + (rng() - 0.5) * 3,
+          x0 + w,
+          gy
+        );
+        ctx.stroke();
+
+        bctx.strokeStyle = "rgba(70,70,70,0.22)";
+        bctx.lineWidth = 1;
+        bctx.beginPath();
+        bctx.moveTo(x0, gy);
+        bctx.lineTo(x0 + w, gy);
+        bctx.stroke();
+      }
+    }
+
+    // Crisp plank seam grooves
+    ctx.fillStyle = "rgba(92, 58, 28, 0.28)";
+    ctx.fillRect(0, y + plankH - 2, 512, 2);
+    bctx.fillStyle = "#202020";
+    bctx.fillRect(0, y + plankH - 2, 512, 2);
+
+    for (const cut of cuts) {
+      ctx.fillRect(cut, y, 2, plankH);
+      bctx.fillRect(cut, y, 2, plankH);
+    }
+  }
+
+  return [configureRepeat(c, 3.5, 3.5, true), configureRepeat(b, 3.5, 3.5, false)];
+}
+
+function buildTravertinePair(): [THREE.CanvasTexture, THREE.CanvasTexture] {
+  const [c, ctx] = makeCanvas(512, 512);
+  const [b, bctx] = makeCanvas(512, 512);
+  const rng = makeRng(309);
+
+  ctx.fillStyle = "#eee7d9";
+  ctx.fillRect(0, 0, 512, 512);
+  bctx.fillStyle = "#888888";
+  bctx.fillRect(0, 0, 512, 512);
+
+  // Horizontal sedimentary limestone bands
+  for (let i = 0; i < 90; i++) {
+    const y = rng() * 512;
+    const h = 2 + rng() * 14;
+    ctx.fillStyle =
+      rng() > 0.45
+        ? `rgba(214, 200, 176, ${(0.08 + rng() * 0.16).toFixed(2)})`
+        : `rgba(255, 252, 245, ${(0.1 + rng() * 0.18).toFixed(2)})`;
+    ctx.fillRect(0, y, 512, h);
+
+    bctx.fillStyle =
+      rng() > 0.5 ? "rgba(110,110,110,0.18)" : "rgba(165,165,165,0.14)";
+    bctx.fillRect(0, y, 512, h * 0.7);
+  }
+
+  // Subtle architectural stone block coursing
+  ctx.strokeStyle = "rgba(160, 146, 122, 0.24)";
+  ctx.lineWidth = 1.5;
+  bctx.strokeStyle = "#484848";
+  bctx.lineWidth = 1.5;
+  for (let y = 0; y < 512; y += 128) {
+    ctx.beginPath();
+    ctx.moveTo(0, y);
+    ctx.lineTo(512, y);
+    ctx.stroke();
+    bctx.beginPath();
+    bctx.moveTo(0, y);
+    bctx.lineTo(512, y);
+    bctx.stroke();
+  }
+
+  return [configureRepeat(c, 2, 2, true), configureRepeat(b, 2, 2, false)];
+}
+
+function buildMarbleTexture(): THREE.CanvasTexture {
+  const [c, ctx] = makeCanvas(512, 512);
+  const rng = makeRng(417);
+  ctx.fillStyle = "#fafbfc";
+  ctx.fillRect(0, 0, 512, 512);
+
+  // Soft cloudy marble undertone
+  for (let i = 0; i < 24; i++) {
+    const x = rng() * 512;
+    const y = rng() * 512;
+    const r = 60 + rng() * 110;
+    const g = ctx.createRadialGradient(x, y, 4, x, y, r);
+    g.addColorStop(0, "rgba(215, 224, 236, 0.2)");
+    g.addColorStop(1, "rgba(255, 255, 255, 0)");
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, 512, 512);
+  }
+
+  // Crisp Statuario mineral veins
+  for (let v = 0; v < 14; v++) {
+    let x = rng() * 512;
+    let y = 0;
+    ctx.strokeStyle =
+      v % 3 === 0 ? "rgba(180, 146, 98, 0.22)" : "rgba(118, 134, 158, 0.25)";
+    ctx.lineWidth = 0.7 + rng() * 1.4;
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    for (let step = 0; step < 12; step++) {
+      y += 512 / 12;
+      x += (rng() - 0.45) * 48;
+      ctx.lineTo(x, y);
+    }
+    ctx.stroke();
+  }
+  return configureRepeat(c, 1.5, 1.5, true);
+}
+
+function buildTeakPair(): [THREE.CanvasTexture, THREE.CanvasTexture] {
+  const [c, ctx] = makeCanvas(256, 256);
+  const [b, bctx] = makeCanvas(256, 256);
+  const rng = makeRng(521);
+
+  ctx.fillStyle = "#8c5330";
+  ctx.fillRect(0, 0, 256, 256);
+  bctx.fillStyle = "#808080";
+  bctx.fillRect(0, 0, 256, 256);
+
+  for (let i = 0; i < 120; i++) {
+    const x = rng() * 256;
+    const w = 1 + rng() * 3.5;
+    ctx.fillStyle =
+      rng() > 0.45
+        ? `rgba(54, 28, 12, ${(0.09 + rng() * 0.16).toFixed(2)})`
+        : `rgba(184, 118, 72, ${(0.08 + rng() * 0.14).toFixed(2)})`;
+    ctx.fillRect(x, 0, w, 256);
+
+    bctx.fillStyle = rng() > 0.5 ? "rgba(65,65,65,0.22)" : "rgba(155,155,155,0.16)";
+    bctx.fillRect(x, 0, w, 256);
+  }
+  return [configureRepeat(c, 1, 2, true), configureRepeat(b, 1, 2, false)];
+}
+
+function buildFabricPair(): [THREE.CanvasTexture, THREE.CanvasTexture] {
+  const [c, ctx] = makeCanvas(256, 256);
+  const [b, bctx] = makeCanvas(256, 256);
+  const rng = makeRng(633);
+
+  ctx.fillStyle = "#eceae6";
+  ctx.fillRect(0, 0, 256, 256);
+  bctx.fillStyle = "#808080";
+  bctx.fillRect(0, 0, 256, 256);
+
+  for (let i = 0; i < 256; i += 4) {
+    ctx.fillStyle = i % 8 === 0 ? "rgba(255,255,255,0.16)" : "rgba(120,120,120,0.08)";
+    ctx.fillRect(i, 0, 2, 256);
+    ctx.fillRect(0, i, 256, 2);
+
+    bctx.fillStyle = i % 8 === 0 ? "#a4a4a4" : "#626262";
+    bctx.fillRect(i, 0, 2, 256);
+    bctx.fillRect(0, i, 256, 2);
+  }
+  for (let s = 0; s < 350; s++) {
+    ctx.fillStyle = "rgba(80,80,80,0.05)";
+    ctx.fillRect(rng() * 256, rng() * 256, 2, 2);
+  }
+  return [configureRepeat(c, 5, 5, true), configureRepeat(b, 5, 5, false)];
+}
+
+function buildPaverPair(): [THREE.CanvasTexture, THREE.CanvasTexture] {
+  const [c, ctx] = makeCanvas(256, 256);
+  const [b, bctx] = makeCanvas(256, 256);
+  const rng = makeRng(741);
+
+  ctx.fillStyle = "#ddd4c4";
+  ctx.fillRect(0, 0, 256, 256);
+  bctx.fillStyle = "#929292";
+  bctx.fillRect(0, 0, 256, 256);
+
+  const cell = 64;
+  for (let gx = 0; gx < 256; gx += cell) {
+    for (let gy = 0; gy < 256; gy += cell) {
+      const shade = Math.floor((rng() - 0.5) * 14);
+      ctx.fillStyle = `rgb(${222 + shade}, ${213 + shade}, ${197 + shade})`;
+      ctx.fillRect(gx + 1, gy + 1, cell - 2, cell - 2);
+    }
+  }
+  ctx.strokeStyle = "rgba(128, 118, 102, 0.34)";
+  ctx.lineWidth = 2;
+  bctx.strokeStyle = "#353535";
+  bctx.lineWidth = 2;
+  for (let i = 0; i <= 256; i += cell) {
+    ctx.beginPath();
+    ctx.moveTo(i, 0);
+    ctx.lineTo(i, 256);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(0, i);
+    ctx.lineTo(256, i);
+    ctx.stroke();
+
+    bctx.beginPath();
+    bctx.moveTo(i, 0);
+    bctx.lineTo(i, 256);
+    bctx.stroke();
+    bctx.beginPath();
+    bctx.moveTo(0, i);
+    bctx.lineTo(256, i);
+    bctx.stroke();
+  }
+  return [configureRepeat(c, 5, 5, true), configureRepeat(b, 5, 5, false)];
+}
+
+function buildGrassTexture(): THREE.CanvasTexture {
+  const [c, ctx] = makeCanvas(256, 256);
+  const rng = makeRng(819);
+  ctx.fillStyle = "#5f844c";
+  ctx.fillRect(0, 0, 256, 256);
+
+  for (let i = 0; i < 1600; i++) {
+    const x = rng() * 256;
+    const y = rng() * 256;
+    ctx.fillStyle =
+      rng() > 0.5 ? "rgba(124, 166, 94, 0.35)" : "rgba(62, 92, 46, 0.35)";
+    ctx.fillRect(x, y, 2 + rng() * 3, 2 + rng() * 3);
+  }
+  return configureRepeat(c, 4, 4, true);
+}
+
+function buildTvArtworkTexture(): THREE.CanvasTexture {
+  const [c, ctx] = makeCanvas(512, 256);
+  const sky = ctx.createLinearGradient(0, 0, 0, 256);
+  sky.addColorStop(0, "#0f172a");
+  sky.addColorStop(0.55, "#1d4ed8");
+  sky.addColorStop(0.82, "#38bdf8");
+  sky.addColorStop(1, "#082f49");
+  ctx.fillStyle = sky;
+  ctx.fillRect(0, 0, 512, 256);
+
+  // Abstract coastal sunset horizon on OLED screen
+  const sun = ctx.createRadialGradient(340, 130, 8, 340, 130, 95);
+  sun.addColorStop(0, "rgba(255, 237, 213, 0.95)");
+  sun.addColorStop(0.45, "rgba(56, 189, 248, 0.35)");
+  sun.addColorStop(1, "rgba(15, 23, 42, 0)");
+  ctx.fillStyle = sun;
+  ctx.fillRect(0, 0, 512, 256);
+
+  ctx.fillStyle = "rgba(255,255,255,0.85)";
+  ctx.font = "600 18px sans-serif";
+  ctx.fillText("ARANYA · PALGHAR COAST", 28, 44);
+  ctx.fillStyle = "rgba(186, 230, 253, 0.72)";
+  ctx.font = "500 11px monospace";
+  ctx.fillText("2 BHK CORNER SANCTUARY · LIVE SOLAR FEED", 28, 66);
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+function buildCanvasArtTexture(): THREE.CanvasTexture {
+  const [c, ctx] = makeCanvas(256, 256);
+  ctx.fillStyle = "#f8f4ed";
+  ctx.fillRect(0, 0, 256, 256);
+
+  const g = ctx.createLinearGradient(20, 20, 236, 236);
+  g.addColorStop(0, "#1d4ed8");
+  g.addColorStop(0.55, "#0ea5e9");
+  g.addColorStop(1, "#e2d5be");
+  ctx.fillStyle = g;
+  ctx.beginPath();
+  ctx.arc(128, 128, 76, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.fillStyle = "#0b1222";
+  ctx.fillRect(42, 165, 172, 12);
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+function buildSkyTexture(
+  topColor: string,
+  midColor: string,
+  horizonColor: string
+): THREE.CanvasTexture {
+  const [c, ctx] = makeCanvas(64, 512);
+  const g = ctx.createLinearGradient(0, 0, 0, 512);
+  g.addColorStop(0.0, topColor);
+  g.addColorStop(0.42, midColor);
+  g.addColorStop(0.56, horizonColor);
+  g.addColorStop(1.0, horizonColor);
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 64, 512);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+export function createPbrTextureSet(): AranyaTextureSet {
+  const poolTex = buildPoolTexture();
+  const [oakColor, oakBump] = buildOakPair();
+  const [travertineColor, travertineBump] = buildTravertinePair();
+  const marbleColor = buildMarbleTexture();
+  const [teakColor, teakBump] = buildTeakPair();
+  const [fabricColor, fabricBump] = buildFabricPair();
+  const [paverColor, paverBump] = buildPaverPair();
+  const grassColor = buildGrassTexture();
+  const tvScreenTex = buildTvArtworkTexture();
+  const artCanvasTex = buildCanvasArtTexture();
+
+  const skyTextures = {
+    morning: buildSkyTexture("#9bc5f4", "#dfeaf9", "#f6f8fd"),
+    noon: buildSkyTexture("#7eb7f3", "#dbe9fb", "#f3f6fc"),
+    golden: buildSkyTexture("#7ba2d6", "#f3d8b8", "#fbf4ea"),
+    dusk: buildSkyTexture("#3b558a", "#99aad4", "#e3eaf7"),
+  };
+
+  const all: THREE.Texture[] = [
+    poolTex,
+    oakColor,
+    oakBump,
+    travertineColor,
+    travertineBump,
+    marbleColor,
+    teakColor,
+    teakBump,
+    fabricColor,
+    fabricBump,
+    paverColor,
+    paverBump,
+    grassColor,
+    tvScreenTex,
+    artCanvasTex,
+    skyTextures.morning,
+    skyTextures.noon,
+    skyTextures.golden,
+    skyTextures.dusk,
+  ];
+
+  return {
+    poolTex,
+    oakColor,
+    oakBump,
+    travertineColor,
+    travertineBump,
+    marbleColor,
+    teakColor,
+    teakBump,
+    fabricColor,
+    fabricBump,
+    paverColor,
+    paverBump,
+    grassColor,
+    tvScreenTex,
+    artCanvasTex,
+    skyTextures,
+    dispose: () => {
+      all.forEach((t) => t.dispose());
+    },
+  };
+}

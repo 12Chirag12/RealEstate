@@ -4,20 +4,10 @@ import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 import { Minus, Plus, RotateCcw } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { ARANYA_COORDS, type MapLandmark } from "@/lib/palgharMapData";
 
-export interface MapLandmark {
-  id: string;
-  name: string;
-  category: "Essentials" | "Transit" | "Coast";
-  time: string;
-  distance: string;
-  summary: string;
-  lat: number;
-  lng: number;
-  ring: string;
-}
-
-export const ARANYA_COORDS: [number, number] = [19.6967, 72.7654];
+export type { MapLandmark };
+export { ARANYA_COORDS };
 
 interface PalgharLeafletMapProps {
   landmarks: readonly MapLandmark[];

@@ -10,7 +10,7 @@ import {
 } from "@vis.gl/react-google-maps";
 import { Minus, Plus, RotateCcw } from "lucide-react";
 import { useEffect, useRef } from "react";
-import { ARANYA_COORDS, type MapLandmark } from "@/components/PalgharLeafletMap";
+import { ARANYA_COORDS, type MapLandmark } from "@/lib/palgharMapData";
 
 const ORIGIN_CENTER = { lat: ARANYA_COORDS[0], lng: ARANYA_COORDS[1] };
 

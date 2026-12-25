@@ -61,9 +61,9 @@ export function ShowcaseApp({ initialUnitId }: ShowcaseAppProps) {
             Concept architectural model · Palghar, Maharashtra
           </div>
           <div className="font-mono-tech flex flex-wrap items-center gap-3 text-[11px] text-[#64748b]">
-            <span>Drag: Orbit</span>
+            <span>Drag: Orbit / Look</span>
             <span>·</span>
-            <span>Point on Tower: Zoom</span>
+            <span>WASD / Arrows: Walk Apartment</span>
             <span>·</span>
             <span>Esc: Step Back</span>
           </div>

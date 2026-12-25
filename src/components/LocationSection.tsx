@@ -4,7 +4,7 @@ import dynamic from "next/dynamic";
 import { motion } from "framer-motion";
 import { ArrowUpRight, Car, Compass, MapPin, Navigation, Train, Waves } from "lucide-react";
 import { useState } from "react";
-import { ARANYA_COORDS, type MapLandmark } from "@/components/PalgharLeafletMap";
+import { ARANYA_COORDS, type MapLandmark } from "@/lib/palgharMapData";
 
 const PalgharGoogleMap = dynamic(
   () => import("@/components/PalgharGoogleMap"),
