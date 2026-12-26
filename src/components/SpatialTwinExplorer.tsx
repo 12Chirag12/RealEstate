@@ -16,6 +16,8 @@ import {
   ChevronRight,
   Compass,
   Crosshair,
+  Eye,
+  EyeOff,
   Footprints,
   Hand,
   Layers,
@@ -54,6 +56,7 @@ import {
   AranyaWebGLScene,
   SUN_PRESETS,
   type BlockCameraAngle,
+  type InteriorTheme,
 } from "@/lib/aranyaWebGL";
 import { ApartmentMiniMap } from "@/components/ApartmentMiniMap";
 
@@ -97,6 +100,16 @@ const SUN_ICONS: Record<SolarPresetKey, typeof Sun> = {
   dusk: Moon,
 };
 
+const INTERIOR_THEMES: readonly {
+  id: InteriorTheme;
+  label: string;
+  swatch: string;
+}[] = [
+  { id: "oak-sage", label: "Oak", swatch: "#c89d6c" },
+  { id: "marble-charcoal", label: "Marble", swatch: "#334155" },
+  { id: "coastal-travertine", label: "Sand", swatch: "#d6cab6" },
+];
+
 export function SpatialTwinExplorer({
   sunPreset,
   onSunPresetChange,
@@ -128,6 +141,8 @@ export function SpatialTwinExplorer({
   const [zoomActive, setZoomActive] = useState(false);
   const [pointerLocked, setPointerLocked] = useState(false);
   const [blockAngle, setBlockAngle] = useState<BlockCameraAngle>("aerial");
+  const [interiorTheme, setInteriorTheme] = useState<InteriorTheme>("oak-sage");
+  const [hudHidden, setHudHidden] = useState(false);
 
   // Walkthrough HUD telemetry
   const [walkRoom, setWalkRoom] = useState<RoomZone>(SUITE_ROOMS[1]);
@@ -366,6 +381,11 @@ export function SpatialTwinExplorer({
         return;
       }
 
+      if (e.code === "KeyH") {
+        setHudHidden((prev) => !prev);
+        return;
+      }
+
       if (st.mode === 3) {
         if (
           [
@@ -475,6 +495,10 @@ export function SpatialTwinExplorer({
   useEffect(() => {
     webglRef.current?.setRenderMode(renderMode);
   }, [renderMode]);
+
+  useEffect(() => {
+    webglRef.current?.setInteriorTheme(interiorTheme);
+  }, [interiorTheme]);
 
   useEffect(() => {
     const id = requestAnimationFrame(() => syncFloatingOverlays());
@@ -734,13 +758,31 @@ export function SpatialTwinExplorer({
           </div>
         )}
 
+        {/* Cinema Mode Restore Pill */}
+        {hudHidden && (
+          <button
+            type="button"
+            onClick={() => setHudHidden(false)}
+            aria-label="Show HUD controls (H)"
+            title="Show UI (H)"
+            className="hud-glass-dark pointer-events-auto absolute right-4 top-[78px] z-[7] inline-flex min-h-[36px] items-center gap-1.5 rounded-full px-3.5 text-xs font-semibold text-white hover:border-[#38bdf8]/50 lg:right-6 lg:top-[82px]"
+          >
+            <Eye className="h-3.5 w-3.5 text-[#38bdf8]" aria-hidden="true" />
+            <span>Show UI</span>
+            <kbd className="font-mono-tech rounded bg-white/15 px-1.5 py-0.5 text-[10px] text-slate-200">
+              H
+            </kbd>
+          </button>
+        )}
+
         {/* Top Floating Console — Unified Sleek Obsidian Bar */}
-        <motion.div
-          initial={{ opacity: 0, y: -12 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
-          className="pointer-events-none absolute left-4 right-4 top-[78px] z-[6] flex items-center justify-between gap-2 lg:left-6 lg:right-6 lg:top-[82px]"
-        >
+        {!hudHidden && (
+          <motion.div
+            initial={{ opacity: 0, y: -12 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
+            className="pointer-events-none absolute left-4 right-4 top-[78px] z-[6] flex items-center justify-between gap-2 lg:left-6 lg:right-6 lg:top-[82px]"
+          >
           {/* Left: 4-Stage Navigation Switcher */}
           <div
             role="group"
@@ -898,6 +940,16 @@ export function SpatialTwinExplorer({
 
             <button
               type="button"
+              onClick={() => setHudHidden(true)}
+              aria-label="Hide HUD controls (H)"
+              title="Cinema Mode (H)"
+              className="hud-glass-dark hidden h-[36px] w-[36px] items-center justify-center rounded-full text-slate-200 hover:border-white/30 hover:text-white sm:inline-flex"
+            >
+              <EyeOff className="h-4 w-4" aria-hidden="true" />
+            </button>
+
+            <button
+              type="button"
               onClick={toggleFullscreen}
               aria-label={isFullscreen ? "Exit fullscreen" : "Enter fullscreen"}
               title={isFullscreen ? "Exit fullscreen" : "Enter fullscreen"}
@@ -906,11 +958,12 @@ export function SpatialTwinExplorer({
               {isFullscreen ? <Minimize2 className="h-4 w-4" /> : <Maximize2 className="h-4 w-4" />}
             </button>
           </div>
-        </motion.div>
+          </motion.div>
+        )}
 
         {/* Clean Hero Composition on Left (Mode 0: Full Block) — Zero Extra Stacked Button Rows */}
         <AnimatePresence>
-          {mode === 0 && (
+          {!hudHidden && mode === 0 && (
             <motion.div
               key="spatial-left-typography"
               initial={{ opacity: 0, x: -18 }}
@@ -968,7 +1021,7 @@ export function SpatialTwinExplorer({
 
         {/* Right-Edge Slim Elevation Floor Scrubber (Mode 0) */}
         <AnimatePresence>
-          {mode === 0 && (
+          {!hudHidden && mode === 0 && (
             <motion.aside
               key="block-floor-rail"
               initial={{ opacity: 0, x: 16 }}
@@ -1045,7 +1098,7 @@ export function SpatialTwinExplorer({
 
         {/* 3D Walkthrough Side Overlays (Mode 3) */}
         <AnimatePresence>
-          {mode === 3 && (
+          {!hudHidden && mode === 3 && (
             <>
               {/* Top-Left Compact Obsidian Room Badge */}
               <motion.div
@@ -1111,6 +1164,42 @@ export function SpatialTwinExplorer({
                         0{u}
                       </button>
                     ))}
+                  </div>
+                </div>
+
+                <div className="mt-2.5 flex items-center justify-between gap-2 border-t border-white/10 pt-2.5">
+                  <span className="font-mono-tech text-[9.5px] font-semibold uppercase tracking-[0.12em] text-slate-400">
+                    Finishes
+                  </span>
+                  <div
+                    role="group"
+                    aria-label="Apartment interior material finish"
+                    className="inline-flex items-center gap-1.5"
+                  >
+                    {INTERIOR_THEMES.map((t) => {
+                      const active = interiorTheme === t.id;
+                      return (
+                        <button
+                          key={t.id}
+                          type="button"
+                          aria-pressed={active}
+                          onClick={() => setInteriorTheme(t.id)}
+                          title={`${t.label} finish palette`}
+                          className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold transition-all ${
+                            active
+                              ? "bg-white text-[#0b1222] shadow-xs"
+                              : "bg-white/10 text-slate-300 hover:bg-white/20 hover:text-white"
+                          }`}
+                        >
+                          <span
+                            className="h-2.5 w-2.5 rounded-full border border-black/20"
+                            style={{ backgroundColor: t.swatch }}
+                            aria-hidden="true"
+                          />
+                          <span>{t.label}</span>
+                        </button>
+                      );
+                    })}
                   </div>
                 </div>
               </motion.div>
@@ -1250,12 +1339,13 @@ export function SpatialTwinExplorer({
         )}
 
         {/* Single Unified Obsidian Bottom Bar */}
-        <motion.div
-          initial={{ opacity: 0, y: 12 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.45, delay: 0.1, ease: [0.22, 1, 0.36, 1] }}
-          className="pointer-events-none absolute bottom-3.5 left-4 right-4 z-[6] flex items-center justify-between gap-2 lg:bottom-4 lg:left-6 lg:right-6"
-        >
+        {!hudHidden && (
+          <motion.div
+            initial={{ opacity: 0, y: 12 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.45, delay: 0.1, ease: [0.22, 1, 0.36, 1] }}
+            className="pointer-events-none absolute bottom-3.5 left-4 right-4 z-[6] flex items-center justify-between gap-2 lg:bottom-4 lg:left-6 lg:right-6"
+          >
           {/* Bottom-Left: Compass & Camera Controls */}
           <div className="pointer-events-auto flex items-center gap-2">
             <div
@@ -1533,7 +1623,8 @@ export function SpatialTwinExplorer({
               <ChevronDown className="h-4 w-4" aria-hidden="true" />
             </motion.a>
           </div>
-        </motion.div>
+          </motion.div>
+        )}
       </div>
 
       {/* Mobile Compact Editorial Strip (below lg only) */}
