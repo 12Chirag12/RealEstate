@@ -54,7 +54,7 @@ export const SUITE_ROOMS: readonly RoomZone[] = [
     dimensions: "19'6\" × 13'2\"",
     description: "Dual-aspect corner lounge opening onto the wrap-around sky deck.",
     bounds: { minX: 1.65, maxX: 8.0, minZ: 4.35, maxZ: 8.42 },
-    waypoint: { lx: 5.2, lz: 6.35, lookLx: 0.15, lookLz: 1.0 },
+    waypoint: { lx: 6.25, lz: 6.45, lookLx: -0.96, lookLz: 0.22 },
   },
   {
     id: "kitchen",
@@ -135,9 +135,9 @@ export const SUITE_COLLIDERS: readonly Box2D[] = [
   { minX: 4.22, maxX: 4.94, minZ: 0.85, maxZ: 2.65 }, // Kitchen side counter
   { minX: 2.68, maxX: 4.12, minZ: 2.38, maxZ: 3.28 }, // Dining table
   { minX: 5.42, maxX: 7.68, minZ: 0.22, maxZ: 1.28 }, // Common bath / vanity block
-  { minX: 2.65, maxX: 3.92, minZ: 4.95, maxZ: 8.02 }, // Living sofa + lounge
-  { minX: 4.7, maxX: 5.82, minZ: 5.65, maxZ: 7.22 }, // Coffee table
-  { minX: 7.36, maxX: 7.95, minZ: 5.45, maxZ: 7.9 }, // TV console
+  { minX: 2.5, maxX: 3.62, minZ: 4.95, maxZ: 7.98 }, // Living sofa + lounge
+  { minX: 3.98, maxX: 5.22, minZ: 5.75, maxZ: 7.22 }, // Coffee table
+  { minX: 7.24, maxX: 7.98, minZ: 5.42, maxZ: 7.92 }, // TV console
   { minX: 9.44, maxX: 11.86, minZ: 5.48, maxZ: 7.52 }, // Primary bed
   { minX: 9.44, maxX: 11.86, minZ: 1.12, maxZ: 3.12 }, // Guest bed
 ];

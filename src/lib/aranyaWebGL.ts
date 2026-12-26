@@ -28,18 +28,30 @@ export type InteriorTheme = "oak-sage" | "marble-charcoal" | "coastal-travertine
 type GlbAssetKey =
   | "sofa"
   | "coffeeTable"
+  | "modernCoffeeTable"
   | "diningChair"
   | "chandelier"
   | "armchair"
-  | "plant";
+  | "loungeChair"
+  | "cabinet"
+  | "throwPillows"
+  | "plant"
+  | "plantBushy"
+  | "roundSideTable";
 
 const GLTF_URLS: Record<GlbAssetKey, string> = {
   sofa: "/models/sofa_03/sofa_03_1k.gltf",
   coffeeTable: "/models/coffee_table_round_01/coffee_table_round_01_1k.gltf",
+  modernCoffeeTable: "/models/modern_coffee_table_02/modern_coffee_table_02_1k.gltf",
   diningChair: "/models/dining_chair_02/dining_chair_02_1k.gltf",
   chandelier: "/models/modern_ceiling_lamp_01/modern_ceiling_lamp_01_1k.gltf",
   armchair: "/models/modern_arm_chair_01/modern_arm_chair_01_1k.gltf",
+  loungeChair: "/models/mid_century_lounge_chair/mid_century_lounge_chair_1k.gltf",
+  cabinet: "/models/modern_wooden_cabinet/modern_wooden_cabinet_1k.gltf",
+  throwPillows: "/models/throw_pillows_01/throw_pillows_01_1k.gltf",
   plant: "/models/potted_plant_02/potted_plant_02_1k.gltf",
+  plantBushy: "/models/potted_plant_04/potted_plant_04_1k.gltf",
+  roundSideTable: "/models/round_wooden_table_01/round_wooden_table_01_1k.gltf",
 };
 
 export interface WalkTelemetry {
@@ -87,6 +99,7 @@ interface WalkGlide {
 const FLOOR_BASE_Y = 4.2;
 const FLOOR_HEIGHT = 3.14;
 const CLEAR_WALL_H = 2.86;
+const DIORAMA_WALL_H = 1.62;
 const CUTAWAY_WALL_H = 1.18;
 
 const SUITE_CENTERS: readonly [number, number][] = [
@@ -310,7 +323,7 @@ export class AranyaWebGLScene {
         map: this.textures.oakColor,
         bumpMap: this.textures.oakBump,
         bumpScale: 0.018,
-        roughness: 0.42,
+        roughness: 0.36,
         metalness: 0.04,
       }),
       balconyTile: new THREE.MeshStandardMaterial({
@@ -398,10 +411,10 @@ export class AranyaWebGLScene {
         roughness: 0.72,
       }),
       warmGlow: new THREE.MeshStandardMaterial({
-        color: "#fff7e6",
-        emissive: "#ffd599",
-        emissiveIntensity: 1.15,
-        roughness: 0.3,
+        color: "#fff8eb",
+        emissive: "#ffcf8a",
+        emissiveIntensity: 1.55,
+        roughness: 0.25,
       }),
       mirror: new THREE.MeshStandardMaterial({
         color: "#dce8f5",
@@ -491,10 +504,10 @@ export class AranyaWebGLScene {
       const composer = new EffectComposer(this.renderer, rt);
       const n8ao = new N8AOPass(this.scene, this.camera, w, h);
       n8ao.configuration.aoSamples = 16;
-      n8ao.configuration.denoiseSamples = 8;
-      n8ao.configuration.aoRadius = 1.65;
+      n8ao.configuration.denoiseSamples = 10;
+      n8ao.configuration.aoRadius = 1.45;
       n8ao.configuration.distanceFalloff = 1.0;
-      n8ao.configuration.intensity = 3.1;
+      n8ao.configuration.intensity = 2.95;
       n8ao.configuration.gammaCorrection = false;
       n8ao.configuration.halfRes = false;
 
@@ -567,19 +580,20 @@ export class AranyaWebGLScene {
     if (!template) return false;
 
     const clone = template.clone(true);
-    clone.rotation.set(0, rotY, 0);
+    // Measure unrotated local bounds first so Y rotation never swaps X/Z dimensions
+    clone.position.set(0, 0, 0);
+    clone.rotation.set(0, 0, 0);
     clone.scale.set(1, 1, 1);
     clone.updateMatrixWorld(true);
 
-    const box = new THREE.Box3().setFromObject(clone);
-    const size = new THREE.Vector3();
-    const center = new THREE.Vector3();
-    box.getSize(size);
-    box.getCenter(center);
+    const localBox = new THREE.Box3().setFromObject(clone);
+    const localSize = new THREE.Vector3();
+    localBox.getSize(localSize);
 
-    const refSpan = Math.max(0.01, size[fitAxis]);
+    const refSpan = Math.max(0.01, localSize[fitAxis]);
     const scale = targetSize / refSpan;
     clone.scale.setScalar(scale);
+    clone.rotation.set(0, rotY, 0);
     clone.updateMatrixWorld(true);
 
     const scaledBox = new THREE.Box3().setFromObject(clone);
@@ -1027,10 +1041,12 @@ export class AranyaWebGLScene {
     parent: THREE.Group,
     unit: number,
     fullHeight: boolean,
-    withCeilingAndLights: boolean
+    withCeilingAndLights: boolean,
+    diorama = false
   ) {
     const { sx, sz } = unitSigns(unit);
-    const wh = fullHeight ? CLEAR_WALL_H : CUTAWAY_WALL_H;
+    const wh = fullHeight ? CLEAR_WALL_H : diorama ? DIORAMA_WALL_H : CUTAWAY_WALL_H;
+    const styledInterior = withCeilingAndLights || diorama;
     const B = (
       lx: number,
       lz: number,
@@ -1214,55 +1230,134 @@ export class AranyaWebGLScene {
       }
     }
 
-    // Living Lounge (Textured Rug, CC0 Sofa + Coffee Table, OLED TV)
-    B(4.86, 6.42, 4.4, 3.27, 0.06, 0.03, this.mats.stone, { castShadow: false });
-    this.addContactShadow(parent, 3.35 * sx, 0.095, 6.48 * sz, 1.5, 3.3);
-    this.addContactShadow(parent, 5.28 * sx, 0.095, 6.44 * sz, 1.55, 1.55);
+    // Living Lounge (Textured Rug, CC0 Sofa + Throw Pillows, Coffee Table, Lounge Chairs, Walnut TV Credenza)
+    B(4.86, 6.42, 4.5, 3.32, 0.06, 0.03, this.mats.slab, { castShadow: false });
+    this.addContactShadow(parent, 3.04 * sx, 0.095, 6.48 * sz, 1.5, 3.25);
+    this.addContactShadow(parent, 4.6 * sx, 0.095, 6.48 * sz, 1.55, 1.55);
     const sofaFacingY = Math.atan2(sx, 0);
     const placedSofa = this.placeGltfAsset(
       "sofa",
       parent,
-      3.32 * sx,
+      3.04 * sx,
       0.09,
       6.48 * sz,
       sofaFacingY,
-      2.78,
+      2.46,
       "x"
     );
     if (!placedSofa) {
-      this.addRoundedBox(parent, 3.41 * sx, 0.09, 6.48 * sz, 0.96, 0.4, 3.04, this.mats.fabricSage, 0.07);
-      this.addRoundedBox(parent, 2.82 * sx, 0.12, 6.48 * sz, 0.24, 0.78, 3.04, this.mats.fabricSage, 0.06);
+      this.addRoundedBox(parent, 3.04 * sx, 0.09, 6.48 * sz, 0.96, 0.4, 3.04, this.mats.fabricSage, 0.07);
+      this.addRoundedBox(parent, 2.52 * sx, 0.12, 6.48 * sz, 0.24, 0.78, 3.04, this.mats.fabricSage, 0.06);
       for (let j = -1; j <= 1; j++) {
-        this.addRoundedBox(parent, 3.46 * sx, 0.49, (6.48 + j * 0.97) * sz, 0.84, 0.15, 0.88, this.mats.fabricSand, 0.05);
+        this.addRoundedBox(parent, 3.12 * sx, 0.49, (6.48 + j * 0.97) * sz, 0.84, 0.15, 0.88, this.mats.fabricSand, 0.05);
       }
     }
 
-    const placedCoffee = this.placeGltfAsset(
-      "coffeeTable",
+    // Real CC0 sculpted throw pillows along the sofa backrest
+    if (styledInterior) {
+      for (const [pzOff, yawJitter, scaleW] of [
+        [-0.86, 0.24, 0.46],
+        [0.08, -0.14, 0.44],
+        [0.88, -0.28, 0.48],
+      ] as const) {
+        this.placeGltfAsset(
+          "throwPillows",
+          parent,
+          2.92 * sx,
+          0.46,
+          (6.48 + pzOff) * sz,
+          sofaFacingY + yawJitter,
+          scaleW,
+          "x"
+        );
+      }
+    }
+
+    // Modern square oak & black-frame coffee table (or round fallback) + art books
+    const placedModernCoffee = this.placeGltfAsset(
+      "modernCoffeeTable",
       parent,
-      5.27 * sx,
+      4.6 * sx,
       0.09,
-      6.44 * sz,
+      6.48 * sz,
       0,
       1.18,
       "x"
     );
-    if (!placedCoffee) {
-      const coffeeTop = new THREE.Mesh(new THREE.CylinderGeometry(0.68, 0.68, 0.08, 28), this.mats.marble);
-      coffeeTop.position.set(5.27 * sx, 0.41, 6.44 * sz);
-      coffeeTop.castShadow = true;
-      coffeeTop.receiveShadow = true;
-      parent.add(coffeeTop);
-      const coffeeBase = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.3, 0.32, 20), this.mats.stone);
-      coffeeBase.position.set(5.27 * sx, 0.22, 6.44 * sz);
-      parent.add(coffeeBase);
+    if (!placedModernCoffee) {
+      const placedCoffee = this.placeGltfAsset(
+        "coffeeTable",
+        parent,
+        4.6 * sx,
+        0.09,
+        6.48 * sz,
+        0,
+        1.18,
+        "x"
+      );
+      if (!placedCoffee) {
+        const coffeeTop = new THREE.Mesh(new THREE.CylinderGeometry(0.68, 0.68, 0.08, 28), this.mats.marble);
+        coffeeTop.position.set(4.6 * sx, 0.41, 6.48 * sz);
+        coffeeTop.castShadow = true;
+        coffeeTop.receiveShadow = true;
+        parent.add(coffeeTop);
+        const coffeeBase = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.3, 0.32, 20), this.mats.stone);
+        coffeeBase.position.set(4.6 * sx, 0.22, 6.48 * sz);
+        parent.add(coffeeBase);
+      }
+    }
+    if (styledInterior) {
+      // Styled hardcover art book stack & ceramic cup resting flush on 0.45m tabletop
+      B(4.56, 6.42, 0.32, 0.24, 0.453, 0.032, this.mats.slate);
+      B(4.58, 6.43, 0.26, 0.2, 0.485, 0.024, this.mats.fabricSand);
+      const trayCup = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.045, 0.08, 16), this.mats.slab);
+      trayCup.position.set(4.78 * sx, 0.493, 6.62 * sz);
+      trayCup.castShadow = true;
+      parent.add(trayCup);
     }
 
-    B(7.63, 6.67, 0.52, 2.42, 0.06, 0.44, this.mats.teak); // TV bench
-    B(7.67, 6.67, 0.06, 1.86, 0.62, 0.98, this.mats.slate); // OLED frame
-    B(7.63, 6.67, 0.02, 1.78, 0.65, 0.91, this.mats.tvScreen, { castShadow: false }); // OLED coastal feed
+    // Two sculpted CC0 mid-century lounge armchairs angled opposite the sofa
+    for (const [ax, az, lookToZ] of [
+      [5.96, 5.36, 0.42],
+      [5.96, 7.56, -0.42],
+    ] as const) {
+      this.addContactShadow(parent, ax * sx, 0.095, az * sz, 1.05, 1.05);
+      const chairRotY = Math.atan2(-sx, lookToZ * sz);
+      const placedLounge = this.placeGltfAsset(
+        "loungeChair",
+        parent,
+        ax * sx,
+        0.09,
+        az * sz,
+        chairRotY,
+        0.84,
+        "y"
+      );
+      if (!placedLounge) {
+        this.addRoundedBox(parent, ax * sx, 0.1, az * sz, 0.72, 0.46, 0.72, this.mats.teak, 0.06);
+      }
+    }
 
-    // Balcony outdoor CC0 lounge armchairs & lush indoor/balcony plants
+    // Walnut Credenza TV Console (CC0 modern_wooden_cabinet) + 4K OLED TV
+    this.addContactShadow(parent, 7.64 * sx, 0.095, 6.65 * sz, 0.95, 2.55);
+    const cabFacingY = Math.atan2(-sx, 0);
+    const placedCabinet = this.placeGltfAsset(
+      "cabinet",
+      parent,
+      7.64 * sx,
+      0.06,
+      6.65 * sz,
+      cabFacingY,
+      2.26,
+      "x"
+    );
+    if (!placedCabinet) {
+      B(7.63, 6.65, 0.52, 2.42, 0.06, 0.56, this.mats.teak);
+    }
+    B(7.86, 6.65, 0.05, 1.72, fullHeight ? 0.96 : 0.76, 0.78, this.mats.slate); // OLED frame
+    B(7.83, 6.65, 0.02, 1.64, fullHeight ? 0.99 : 0.79, 0.71, this.mats.tvScreen, { castShadow: false }); // OLED coastal feed
+
+    // Balcony outdoor CC0 armchairs & lush indoor/balcony plants
     for (const bs of [-1, 1]) {
       const bx = (5.25 + bs * 1.15) * sx;
       const bz = 9.28 * sz;
@@ -1273,12 +1368,16 @@ export class AranyaWebGLScene {
       }
     }
     B(5.25, 9.28, 0.65, 0.65, 0.07, 0.42, this.mats.marble);
-    for (const [px, pz, pHeight] of [
-      [2.2, 7.85, 0.92],
-      [11.2, 9.35, 1.05],
-      [2.35, 9.35, 0.88],
-    ]) {
-      const placedPlant = this.placeGltfAsset("plant", parent, px * sx, 0.07, pz * sz, px, pHeight, "y");
+
+    // Tall broad-leaf plant in corner + bushy leafy plant by TV console + balcony greenery
+    const plantSpecs: Array<[GlbAssetKey, number, number, number]> = [
+      ["plant", 7.42, 4.82, styledInterior ? 0.92 : 0.78],
+      ["plantBushy", 7.56, 8.02, styledInterior ? 0.84 : 0.74],
+      ["plant", 11.2, 9.35, 0.86],
+      ["plant", 2.35, 9.35, 0.78],
+    ];
+    for (const [assetKey, px, pz, pHeight] of plantSpecs) {
+      const placedPlant = this.placeGltfAsset(assetKey, parent, px * sx, 0.07, pz * sz, px, pHeight, "y");
       if (!placedPlant) {
         const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.17, 0.42, 16), this.mats.terracotta);
         pot.position.set(px * sx, 0.28, pz * sz);
@@ -1292,43 +1391,93 @@ export class AranyaWebGLScene {
       }
     }
 
-    // Ceiling + Warm Interior Cove Lights + Architectural Decor + 3D Floor Waypoints in Walkthrough
-    if (withCeilingAndLights) {
-      // Subtle oak wall skirting baseboards in Living Lounge
+    // Architectural Styling (shown in BOTH Mode 2 Suite Orbit Diorama & Mode 3 Walk Inside)
+    if (styledInterior) {
+      // Crisp walnut wall skirting baseboards in Living Lounge
       B(1.64, 5.4, 0.03, 6.1, 0.06, 0.09, this.mats.teak, { castShadow: false });
-      B(8.0, 6.5, 0.03, 4.1, 0.06, 0.09, this.mats.teak, { castShadow: false });
+      B(7.98, 6.5, 0.03, 4.1, 0.06, 0.09, this.mats.teak, { castShadow: false });
 
-      // Fluted Burma teak feature slats behind TV wall
-      for (let s = 0; s < 11; s++) {
-        B(7.96, 5.48 + s * 0.24, 0.04, 0.07, 0.08, CLEAR_WALL_H - 0.12, this.mats.teak, {
+      // Fluted Burma teak architectural panel strips behind TV console
+      const slatH = fullHeight ? CLEAR_WALL_H - 0.12 : DIORAMA_WALL_H - 0.06;
+      for (let s = 0; s < 10; s++) {
+        B(7.96, 5.56 + s * 0.24, 0.04, 0.07, 0.08, slatH, this.mats.teak, {
           castShadow: false,
         });
       }
 
-      // Framed coastal diptych artwork on living room wall
-      B(1.66, 6.48, 0.04, 1.65, 1.28, 0.92, this.mats.teak);
-      B(1.69, 6.48, 0.02, 1.48, 1.37, 0.76, this.mats.artCanvas, { castShadow: false });
-      // Tapered drum cylinder floor lamp next to L-sofa
-      const floorLampBase = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.2, 0.03, 20), this.mats.slate);
-      floorLampBase.position.set(3.05 * sx, 0.075, 4.72 * sz);
-      parent.add(floorLampBase);
-      const floorLampStem = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.025, 1.62, 12), this.mats.chrome);
-      floorLampStem.position.set(3.05 * sx, 0.89, 4.72 * sz);
-      floorLampStem.castShadow = true;
-      parent.add(floorLampStem);
-      const floorLampShade = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.22, 0.28, 24), this.mats.warmGlow);
-      floorLampShade.position.set(3.05 * sx, 1.78, 4.72 * sz);
-      parent.add(floorLampShade);
+      // Floating walnut wall shelf above TV + decorative vases (placed cleanly on wall in Walk Inside)
+      if (fullHeight) {
+        B(7.8, 6.65, 0.24, 1.48, 2.02, 0.06, this.mats.teak);
+        const shelfPotA = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.07, 0.14, 14), this.mats.slab);
+        shelfPotA.position.set(7.8 * sx, 2.15, 6.18 * sz);
+        parent.add(shelfPotA);
+        const shelfPotB = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.055, 0.18, 14), this.mats.terracotta);
+        shelfPotB.position.set(7.8 * sx, 2.17, 7.12 * sz);
+        parent.add(shelfPotB);
+      }
+
+      // Glowing frosted-glass orb table lamp on the TV credenza + warm pool light
+      const orbX = 7.62 * sx;
+      const orbZ = 7.52 * sz;
+      const orbSphere = new THREE.Mesh(new THREE.SphereGeometry(0.115, 20, 16), this.mats.warmGlow);
+      orbSphere.position.set(orbX, 0.82, orbZ);
+      parent.add(orbSphere);
+      const orbLight = new THREE.PointLight("#ffe0b2", fullHeight ? 1.15 : 1.45, 4.8, 1.7);
+      orbLight.position.set(orbX, 0.86, orbZ);
+      parent.add(orbLight);
+      this.interiorLights.push(orbLight);
+
+      // Framed geometric abstract artwork on living room wall
+      B(1.66, 6.48, 0.04, 1.38, fullHeight ? 1.24 : 0.72, fullHeight ? 1.02 : 0.68, this.mats.teak);
+      B(1.69, 6.48, 0.02, 1.24, fullHeight ? 1.31 : 0.78, fullHeight ? 0.88 : 0.56, this.mats.artCanvas, { castShadow: false });
+
+      // Small round wooden side table next to sofa arm + tripod glowing Akari rice-paper lantern floor lamp
+      this.placeGltfAsset("roundSideTable", parent, 2.94 * sx, 0.09, 4.82 * sz, 0, 0.45, "y");
+      const lantX = 2.08 * sx;
+      const lantZ = 4.92 * sz;
+      const lantTopY = fullHeight ? 1.56 : 1.18;
+      for (let legIdx = 0; legIdx < 3; legIdx++) {
+        const ang = (legIdx * Math.PI * 2) / 3 + 0.35;
+        const leg = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.012, 0.014, lantTopY - 0.14, 8),
+          this.mats.slate
+        );
+        leg.position.set(lantX + Math.cos(ang) * 0.09, (lantTopY - 0.14) * 0.5 + 0.07, lantZ + Math.sin(ang) * 0.09);
+        leg.rotation.z = Math.cos(ang) * 0.14;
+        leg.rotation.x = -Math.sin(ang) * 0.14;
+        leg.castShadow = true;
+        parent.add(leg);
+      }
+      const lanternShade = new THREE.Mesh(new THREE.SphereGeometry(0.22, 22, 18), this.mats.warmGlow);
+      lanternShade.scale.set(1.0, 0.88, 1.0);
+      lanternShade.position.set(lantX, lantTopY, lantZ);
+      parent.add(lanternShade);
+      const lanternLight = new THREE.PointLight("#ffdfb3", fullHeight ? 1.2 : 1.55, 5.2, 1.7);
+      lanternLight.position.set(lantX, lantTopY, lantZ);
+      parent.add(lanternLight);
+      this.interiorLights.push(lanternLight);
+
+      // Black architectural window mullions + flowing cream sheer curtains flanking balcony glass opening
+      const drapeH = (fullHeight ? CLEAR_WALL_H : DIORAMA_WALL_H) - 0.16;
+      B(4.32, 8.32, 0.56, 0.11, 0.08, drapeH, this.mats.linenWhite, { castShadow: false });
+      B(7.18, 8.32, 0.56, 0.11, 0.08, drapeH, this.mats.linenWhite, { castShadow: false });
+      for (const mOff of [2.58, 3.22, 3.86, 8.75, 9.9, 11.05]) {
+        B(mOff, 8.46, 0.045, 0.09, 0.08, drapeH, this.mats.slate);
+      }
+    }
+
+    // Ceiling + Recessed Architectural Cove Lights + 3D Floor Waypoints in Walkthrough (Mode 3)
+    if (withCeilingAndLights) {
       // Dining CC0 ceiling pendant (with crisp procedural fallback)
       const placedLamp = this.placeGltfAsset(
         "chandelier",
         parent,
         3.4 * sx,
-        2.12,
+        2.02,
         2.82 * sz,
         0,
-        0.54,
-        "x"
+        0.86,
+        "y"
       );
       if (!placedLamp) {
         B(3.4, 2.82, 0.03, 0.03, 1.98, 0.88, this.mats.slate);
@@ -1348,9 +1497,6 @@ export class AranyaWebGLScene {
       B(5.32, 2.05, 0.24, 0.24, 2.15, 0.04, this.mats.chrome);
       B(6.54, 0.25, 1.56, 0.04, 1.09, 0.98, this.mats.warmGlow, { castShadow: false });
       B(6.54, 0.28, 1.46, 0.02, 1.13, 0.88, this.mats.mirror, { castShadow: false });
-      // Translucent linen drapes flanking balcony glass slider
-      B(4.28, 8.34, 0.48, 0.12, 0.08, CLEAR_WALL_H - 0.22, this.mats.linenWhite, { castShadow: false });
-      B(7.22, 8.34, 0.48, 0.12, 0.08, CLEAR_WALL_H - 0.22, this.mats.linenWhite, { castShadow: false });
 
       // Architectural coffered ceiling slab + warm cove recess over Living Lounge
       B(6.75, 4.28, 10.6, 8.6, CLEAR_WALL_H + 0.04, 0.14, this.mats.ceiling, {
@@ -1453,14 +1599,14 @@ export class AranyaWebGLScene {
     if (this.mode === 1) {
       buildCorridorAndSlab(this.floorPlateGroup, CUTAWAY_WALL_H);
       for (let u = 1; u <= 4; u++) {
-        this.populateSuite(this.floorPlateGroup, u, false, false);
+        this.populateSuite(this.floorPlateGroup, u, false, false, false);
       }
     } else if (this.mode === 2) {
-      buildCorridorAndSlab(this.floorPlateGroup, CUTAWAY_WALL_H);
-      this.populateSuite(this.floorPlateGroup, this.activeUnit, false, false);
+      buildCorridorAndSlab(this.floorPlateGroup, DIORAMA_WALL_H);
+      this.populateSuite(this.floorPlateGroup, this.activeUnit, false, false, true);
     } else if (this.mode === 3) {
       buildCorridorAndSlab(this.interiorWalkGroup, CLEAR_WALL_H);
-      this.populateSuite(this.interiorWalkGroup, this.activeUnit, true, true);
+      this.populateSuite(this.interiorWalkGroup, this.activeUnit, true, true, true);
     }
 
     this.syncVisibility();
@@ -1536,8 +1682,8 @@ export class AranyaWebGLScene {
     if (theme === "oak-sage") {
       this.mats.oakFloor.map = this.textures.oakColor;
       this.mats.oakFloor.bumpMap = this.textures.oakBump;
-      this.mats.oakFloor.roughness = 0.42;
-      this.mats.interiorWall.color.set(this.renderMode === "blueprint" ? "#f4f8ff" : "#ece7de");
+      this.mats.oakFloor.roughness = 0.36;
+      this.mats.interiorWall.color.set(this.renderMode === "blueprint" ? "#f4f8ff" : "#ece3d4");
       this.mats.teak.color.set("#ffffff");
       this.mats.fabricSage.color.set("#6b887a");
     } else if (theme === "marble-charcoal") {
@@ -1712,10 +1858,10 @@ export class AranyaWebGLScene {
       destDist = typeof window !== "undefined" && window.innerWidth < 1024 ? 36 : 30;
     } else {
       const [cx, cz] = SUITE_CENTERS[unit] ?? SUITE_CENTERS[1];
-      destTarget = new THREE.Vector3(cx, floorY + 0.45, cz);
-      destAz = cx > 0 ? 0.38 : -0.38;
-      destEl = 0.88;
-      destDist = typeof window !== "undefined" && window.innerWidth < 1024 ? 19.5 : 16.2;
+      destTarget = new THREE.Vector3(cx, floorY + 0.65, cz);
+      destAz = cx > 0 ? 0.56 : -0.56;
+      destEl = 0.72;
+      destDist = typeof window !== "undefined" && window.innerWidth < 1024 ? 19.0 : 15.6;
     }
 
     if (options?.immediate) {

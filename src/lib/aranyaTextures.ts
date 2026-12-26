@@ -96,13 +96,13 @@ function buildOakPair(): [THREE.CanvasTexture, THREE.CanvasTexture] {
   const [b, bctx] = makeCanvas(512, 512);
   const rng = makeRng(204);
 
-  ctx.fillStyle = "#d9b68c";
+  ctx.fillStyle = "#b8885a";
   ctx.fillRect(0, 0, 512, 512);
   bctx.fillStyle = "#909090";
   bctx.fillRect(0, 0, 512, 512);
 
   const plankH = 32;
-  const tones = ["#dec099", "#d6b081", "#cfa776", "#e4c9a5", "#c99f6d"];
+  const tones = ["#c29468", "#b48356", "#aa794d", "#cc9f74", "#9f6f44"];
 
   for (let row = 0; row < 512 / plankH; row++) {
     const y = row * plankH;
@@ -380,30 +380,32 @@ function buildTvArtworkTexture(): THREE.CanvasTexture {
 }
 
 function buildCanvasArtTexture(): THREE.CanvasTexture {
-  const [c, ctx] = makeCanvas(512, 256);
+  const [c, ctx] = makeCanvas(512, 512);
   // Crisp off-white museum mat board
-  ctx.fillStyle = "#f4f1ea";
-  ctx.fillRect(0, 0, 512, 256);
+  ctx.fillStyle = "#f2eee6";
+  ctx.fillRect(0, 0, 512, 512);
 
-  // Inner soft abstract coastal horizon composition
-  const grad = ctx.createLinearGradient(38, 32, 474, 224);
-  grad.addColorStop(0, "#e7dfd1");
-  grad.addColorStop(0.55, "#c5d1d8");
-  grad.addColorStop(1, "#9eb3c2");
+  // Soft warm plaster gallery paper background
+  const grad = ctx.createLinearGradient(34, 34, 478, 478);
+  grad.addColorStop(0, "#e9e2d6");
+  grad.addColorStop(0.55, "#ddd5c7");
+  grad.addColorStop(1, "#cfc6b6");
   ctx.fillStyle = grad;
-  ctx.fillRect(38, 32, 436, 192);
+  ctx.fillRect(34, 34, 444, 444);
 
-  // Subtle architectural terracotta & sage brush blocks
-  ctx.fillStyle = "rgba(154, 107, 74, 0.72)";
-  ctx.fillRect(72, 118, 165, 68);
-  ctx.fillStyle = "rgba(64, 88, 79, 0.65)";
+  // Architectural geometric minimalism (warm stone, charcoal, ivory blocks)
+  ctx.fillStyle = "rgba(252, 249, 244, 0.92)";
+  ctx.fillRect(68, 72, 195, 220);
+  ctx.fillStyle = "rgba(38, 41, 46, 0.88)";
   ctx.beginPath();
-  ctx.arc(352, 114, 52, 0, Math.PI * 2);
+  ctx.arc(286, 265, 92, 0, Math.PI * 2);
   ctx.fill();
+  ctx.fillStyle = "rgba(168, 134, 102, 0.74)";
+  ctx.fillRect(210, 290, 200, 118);
 
-  ctx.strokeStyle = "rgba(30, 41, 59, 0.25)";
+  ctx.strokeStyle = "rgba(30, 34, 40, 0.22)";
   ctx.lineWidth = 2;
-  ctx.strokeRect(38, 32, 436, 192);
+  ctx.strokeRect(34, 34, 444, 444);
 
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
