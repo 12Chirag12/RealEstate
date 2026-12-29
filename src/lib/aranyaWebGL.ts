@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { computeBoundsTree, disposeBoundsTree, acceleratedRaycast } from "three-mesh-bvh";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 import { HDRLoader } from "three/examples/jsm/loaders/HDRLoader.js";
@@ -10,6 +11,10 @@ import { SMAAPass } from "three/examples/jsm/postprocessing/SMAAPass.js";
 import { UnrealBloomPass } from "three/examples/jsm/postprocessing/UnrealBloomPass.js";
 import { Reflector } from "three/examples/jsm/objects/Reflector.js";
 import { N8AOPass } from "n8ao";
+
+THREE.BufferGeometry.prototype.computeBoundsTree = computeBoundsTree;
+THREE.BufferGeometry.prototype.disposeBoundsTree = disposeBoundsTree;
+THREE.Mesh.prototype.raycast = acceleratedRaycast;
 import { COMMERCIAL_PROPERTY } from "@/data/propertyConfig";
 import { PROPERTY, type RenderMode, type SolarPresetKey } from "@/data/residences";
 import { SUN_PRESETS } from "@/lib/aranyaEngine";
@@ -44,10 +49,10 @@ const GRAPHICS_PROFILES = {
 };
 
 const LIGHTING = {
-  morning: { sky: "#7eacd0", horizon: "#d8d9cc", sun: "#ffdfbc", sunPower: 2.05, skyPower: 0.7, exposure: 1.02, envPower: 0.42, facade: 0.18, fixtures: 1.0, hdr: "/aranya-morning.hdr" },
-  noon: { sky: "#629cce", horizon: "#cad8d5", sun: "#fffbef", sunPower: 2.35, skyPower: 0.72, exposure: 1.0, envPower: 0.42, facade: 0.1, fixtures: 0.85, hdr: "/aranya-daylight.hdr" },
-  golden: { sky: "#495d82", horizon: "#e2a273", sun: "#ffb46e", sunPower: 2.35, skyPower: 0.56, exposure: 1.05, envPower: 0.52, facade: 2.35, fixtures: 1.75, hdr: "/aranya-golden.hdr" },
-  dusk: { sky: "#172237", horizon: "#3c435c", sun: "#b4c9ff", sunPower: 0.22, skyPower: 0.2, exposure: 0.96, envPower: 0.24, facade: 2.95, fixtures: 3.4, hdr: "/aranya-night.hdr" },
+  morning: { sky: "#78a6cf", horizon: "#dfd8c8", sun: "#ffdfb4", sunPower: 2.05, skyPower: 0.72, exposure: 1.02, envPower: 0.48, facade: 0.25, fixtures: 1.0, hdr: "/aranya-morning.hdr" },
+  noon: { sky: "#5c96cc", horizon: "#cedbe0", sun: "#fffbef", sunPower: 2.35, skyPower: 0.72, exposure: 1.0, envPower: 0.46, facade: 0.14, fixtures: 0.85, hdr: "/aranya-daylight.hdr" },
+  golden: { sky: "#3b4b63", horizon: "#f4bc76", sun: "#ffbe73", sunPower: 2.45, skyPower: 0.62, exposure: 1.04, envPower: 0.56, facade: 3.15, fixtures: 1.9, hdr: "/aranya-golden.hdr" },
+  dusk: { sky: "#121a2d", horizon: "#2c344c", sun: "#9db8f2", sunPower: 0.28, skyPower: 0.22, exposure: 0.94, envPower: 0.26, facade: 3.4, fixtures: 3.4, hdr: "/aranya-night.hdr" },
 } satisfies Record<SolarPresetKey, { sky: string; horizon: string; sun: string; sunPower: number; skyPower: number; exposure: number; envPower: number; facade: number; fixtures: number; hdr: string }>;
 
 type GlbAssetKey =
@@ -227,6 +232,7 @@ export class AranyaWebGLScene {
     woodLight: THREE.MeshStandardMaterial;
     oakFloor: THREE.MeshStandardMaterial;
     balconyTile: THREE.MeshStandardMaterial;
+    cobble: THREE.MeshStandardMaterial;
     grass: THREE.MeshStandardMaterial;
     road: THREE.MeshStandardMaterial;
     glass: THREE.MeshPhysicalMaterial;
@@ -386,27 +392,34 @@ export class AranyaWebGLScene {
         void main() {
           vec3 dir = normalize(vWorldDir);
           float h = clamp(dir.y, 0.0, 1.0);
-          vec3 baseSky = mix(uHorizon, uSkyMid, smoothstep(0.0, 0.24, h));
-          baseSky = mix(baseSky, uSkyTop, smoothstep(0.18, 0.88, h));
+          vec3 sunDir = normalize(uSunDir);
+          float sunAmt = max(dot(dir, sunDir), 0.0);
 
-          // Solar forward scattering halo
-          float sunAmt = max(dot(dir, normalize(uSunDir)), 0.0);
-          baseSky += uSunColor * (pow(sunAmt, 12.0) * 0.16 + pow(sunAmt, 180.0) * 0.55);
+          // Rich twilight-to-golden Rayleigh & Mie sunset sky gradient
+          vec3 baseSky = mix(uHorizon, uSkyMid, smoothstep(0.0, 0.28, h));
+          baseSky = mix(baseSky, uSkyTop, smoothstep(0.22, 0.82, h));
 
-          // Planar projected volumetric FBM clouds above horizon
-          if (dir.y > 0.04) {
-            vec2 cloudUv = dir.xz / (dir.y + 0.18);
-            vec2 drift = vec2(uTime * 0.018, uTime * 0.007);
-            float d0 = fbm(cloudUv * 0.52 + drift);
-            float d1 = fbm(cloudUv * 1.15 - drift * 1.3 + vec2(d0 * 0.7));
-            float density = smoothstep(0.46, 0.82, d0 * 0.68 + d1 * 0.42);
-            float horizonFade = smoothstep(0.04, 0.22, dir.y);
-            // Directional light self-shadowing across cloud deck
-            float litSide = fbm((cloudUv + normalize(uSunDir.xz + vec2(0.001)) * 0.18) * 0.52 + drift);
-            float shade = clamp(0.68 + (d0 - litSide) * 1.45, 0.42, 1.0);
-            vec3 cloudCol = mix(uSkyMid * 0.92, uCloudTint * 1.04, shade);
-            cloudCol += uSunColor * pow(sunAmt, 6.0) * 0.18 * density;
-            baseSky = mix(baseSky, cloudCol, density * horizonFade * 0.68);
+          // Warm solar atmospheric scatter + sun core peeking behind podium horizon
+          baseSky += uSunColor * (
+            pow(sunAmt, 4.5) * 0.42 +
+            pow(sunAmt, 24.0) * 0.46 +
+            pow(sunAmt, 280.0) * 1.15
+          );
+
+          // Sculpted multi-octave volumetric sunset clouds with sunlit golden bottoms
+          if (dir.y > 0.015) {
+            vec2 cloudUv = dir.xz / (dir.y + 0.16);
+            vec2 drift = vec2(uTime * 0.012, uTime * 0.005);
+            float d0 = fbm(cloudUv * 0.44 + drift);
+            float d1 = fbm(cloudUv * 1.08 - drift * 1.2 + vec2(d0 * 0.65));
+            float density = smoothstep(0.41, 0.80, d0 * 0.66 + d1 * 0.44);
+            float horizonFade = smoothstep(0.015, 0.16, dir.y);
+            float litSide = fbm((cloudUv + normalize(sunDir.xz + vec2(0.001)) * 0.22) * 0.44 + drift);
+            float rimLight = clamp(0.55 + (d0 - litSide) * 1.7, 0.28, 1.0);
+            vec3 shadowTint = mix(uSkyTop * 0.82, uSkyMid * 0.94, rimLight);
+            vec3 cloudCol = mix(shadowTint, uCloudTint * 1.12, rimLight * 0.82);
+            cloudCol += uSunColor * (pow(sunAmt, 3.2) * 0.55 + 0.12) * rimLight * density;
+            baseSky = mix(baseSky, cloudCol, density * horizonFade * 0.82);
           }
 
           gl_FragColor = vec4(baseSky, 1.0);
@@ -489,6 +502,14 @@ export class AranyaWebGLScene {
         normalScale: new THREE.Vector2(0.75, 0.75),
         roughness: 0.8,
         metalness: 0.03,
+      }),
+      cobble: new THREE.MeshStandardMaterial({
+        map: this.textures.paverColor,
+        normalMap: this.textures.paverNormal,
+        normalScale: new THREE.Vector2(0.85, 0.85),
+        color: "#6b665f",
+        roughness: 0.82,
+        metalness: 0.04,
       }),
       grass: new THREE.MeshStandardMaterial({
         map: this.textures.grassColor,

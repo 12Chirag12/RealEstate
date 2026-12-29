@@ -14,6 +14,7 @@ These 1K source assets from Poly Haven are available under [CC0 1.0](https://pol
 | `public/aranya-night.hdr` | [Qwantani Night (Pure Sky)](https://polyhaven.com/a/qwantani_night_puresky), Greg Zaal and Jarod Guest |
 | `public/aranya-interior.hdr` | [Reading Room](https://polyhaven.com/a/reading_room), Greg Zaal |
 | `public/asphalt_03_*.jpg` | [Asphalt 03](https://polyhaven.com/a/asphalt_03), Charlotte Baglioni and Dario Barresi |
+| `public/cobblestone_04_*.jpg` | [Cobblestone Floor 04](https://polyhaven.com/a/cobblestone_floor_04), Rob Tuytel |
 | `public/concrete_wall_006_*.jpg` | [Concrete Wall 006](https://polyhaven.com/a/concrete_wall_006) |
 
 ## Local furniture and plants
