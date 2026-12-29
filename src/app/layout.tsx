@@ -1,28 +1,32 @@
 import type { Metadata } from "next";
-import { Instrument_Serif, JetBrains_Mono, Plus_Jakarta_Sans } from "next/font/google";
+import localFont from "next/font/local";
 import { MotionProvider } from "@/components/MotionProvider";
 import "./globals.css";
 
-const plusJakarta = Plus_Jakarta_Sans({
-  subsets: ["latin"],
+const plusJakarta = localFont({
+  src: "./fonts/plus-jakarta-sans.woff2",
+  weight: "200 800",
   variable: "--font-sans",
   display: "swap",
 });
 
-const instrumentSerif = Instrument_Serif({
-  subsets: ["latin"],
-  weight: "400",
-  style: ["normal", "italic"],
+const instrumentSerif = localFont({
+  src: [
+    { path: "./fonts/instrument-serif.woff2", weight: "400", style: "normal" },
+    { path: "./fonts/instrument-serif-italic.woff2", weight: "400", style: "italic" },
+  ],
   variable: "--font-serif",
   display: "swap",
 });
 
-const jetbrainsMono = JetBrains_Mono({
-  subsets: ["latin"],
-  weight: ["400", "500", "600", "700"],
+const jetbrainsMono = localFont({
+  src: "./fonts/jetbrains-mono.woff2",
+  weight: "400 700",
   variable: "--font-mono",
+  preload: false,
   display: "swap",
 });
+
 
 export const metadata: Metadata = {
   title: "Aranya Residences — 3D Spatial Twin & Architectural Showcase",
@@ -40,10 +44,10 @@ export default function RootLayout({
       lang="en"
       className={`${plusJakarta.variable} ${instrumentSerif.variable} ${jetbrainsMono.variable}`}
     >
-      <body className="min-h-screen bg-[#f4f6fb] text-[#0b1222] selection:bg-[#2563eb] selection:text-white">
+      <body className="min-h-screen bg-[#f5f1e8] text-[#24251e] selection:bg-[#805d3b] selection:text-white">
         <a
           href="#main-content"
-          className="visually-hidden fixed left-3 top-3 z-50 rounded-lg bg-[#0b1222] px-4 py-2.5 text-sm font-semibold text-white shadow-lg"
+          className="visually-hidden fixed left-3 top-3 z-50 rounded-lg bg-[#24251e] px-4 py-2.5 text-sm font-semibold text-white shadow-lg"
         >
           Skip to main content
         </a>

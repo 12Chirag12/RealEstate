@@ -13,7 +13,7 @@ export function BookingDialog({ openUnitId, onClose }: BookingDialogProps) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
-  const [slot, setSlot] = useState("Live 3D Screen-Share Demo (20 min)");
+  const [slot, setSlot] = useState("On-Site Palghar Sales Gallery Tour");
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
@@ -88,7 +88,7 @@ export function BookingDialog({ openUnitId, onClose }: BookingDialogProps) {
       if (!res.ok) {
         setStatusMsg(data.error ?? "Unable to submit request.");
       } else {
-        setStatusMsg(data.message ?? "Session request confirmed.");
+        setStatusMsg(data.message ?? "Demo request processed.");
         setName("");
         setEmail("");
       }
@@ -108,33 +108,34 @@ export function BookingDialog({ openUnitId, onClose }: BookingDialogProps) {
       <div className="grid gap-4 p-6 sm:p-8">
         <div className="flex items-start justify-between gap-4">
           <div>
-            <span className="font-mono-tech text-[11px] font-semibold uppercase tracking-[0.12em] text-[#2563eb]">
-              Priority Concierge
+            <span className="font-mono-tech text-[11px] font-semibold uppercase tracking-[0.12em] text-[#805d3b]">
+              Aranya Residences
             </span>
-            <h1 id="booking-dialog-title" className="font-serif-display mt-0.5 text-3xl text-[#0b1222]">
-              Schedule Live Walkthrough
+            <h1 id="booking-dialog-title" className="font-serif-display mt-0.5 text-3xl text-[#24251e]">
+              Request a visit
             </h1>
           </div>
           <form method="dialog">
             <button
               type="submit"
               aria-label="Close modal"
-              className="grid h-10 w-10 place-items-center rounded-full border border-[#0b1222]/15 bg-[#f4f6fb] text-[#0b1222] hover:bg-[#eff6ff]"
+              className="grid h-10 w-10 place-items-center rounded-md border border-[#24251e]/15 bg-[#f5f1e8] text-[#24251e] hover:bg-[#eee5d6]"
             >
               <X className="h-4 w-4" aria-hidden="true" />
             </button>
           </form>
         </div>
 
-        <div className="font-mono-tech rounded-xl border border-[#2563eb]/20 bg-[#eff6ff] px-4 py-3 text-xs font-medium text-[#1d4ed8]">
+        <div className="font-mono-tech rounded-xl border border-[#805d3b]/20 bg-[#eee5d6] px-4 py-3 text-xs font-medium text-[#795335]">
           {residence
             ? `Selected: Flat ${residence.id} · Floor ${pad2(residence.floor)} · ${residence.aspect} (${residence.carpetSqFt} sq.ft) · ${formatINR(residence.priceLakhs)}`
             : "Selected: Aranya Residences Tower A · Studio Walkthrough"}
         </div>
 
+        <p className="text-sm text-[#57594e]">Demo form. Submitting here generates a reference without scheduling an appointment.</p>
         <form onSubmit={handleSubmit} className="grid gap-3.5">
           <div className="flex flex-col gap-1">
-            <label htmlFor="modal-name" className="text-xs font-semibold text-[#475569]">
+            <label htmlFor="modal-name" className="text-xs font-semibold text-[#57594e]">
               Your Name <span aria-hidden="true">*</span>
             </label>
             <input
@@ -145,12 +146,12 @@ export function BookingDialog({ openUnitId, onClose }: BookingDialogProps) {
               autoFocus
               value={name}
               onChange={(e) => setName(e.target.value)}
-              className="min-h-[46px] w-full rounded-xl border border-[#0b1222]/16 bg-[#f4f6fb] px-3.5 text-base text-[#0b1222]"
+              className="min-h-[46px] w-full rounded-xl border border-[#24251e]/16 bg-[#f5f1e8] px-3.5 text-base text-[#24251e]"
             />
           </div>
 
           <div className="flex flex-col gap-1">
-            <label htmlFor="modal-email" className="text-xs font-semibold text-[#475569]">
+            <label htmlFor="modal-email" className="text-xs font-semibold text-[#57594e]">
               Email Address <span aria-hidden="true">*</span>
             </label>
             <input
@@ -161,19 +162,19 @@ export function BookingDialog({ openUnitId, onClose }: BookingDialogProps) {
               required
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              className="min-h-[46px] w-full rounded-xl border border-[#0b1222]/16 bg-[#f4f6fb] px-3.5 text-base text-[#0b1222]"
+              className="min-h-[46px] w-full rounded-xl border border-[#24251e]/16 bg-[#f5f1e8] px-3.5 text-base text-[#24251e]"
             />
           </div>
 
           <div className="flex flex-col gap-1">
-            <label htmlFor="modal-slot" className="text-xs font-semibold text-[#475569]">
+            <label htmlFor="modal-slot" className="text-xs font-semibold text-[#57594e]">
               Preferred Session
             </label>
             <select
               id="modal-slot"
               value={slot}
               onChange={(e) => setSlot(e.target.value)}
-              className="min-h-[46px] w-full rounded-xl border border-[#0b1222]/16 bg-[#f4f6fb] px-3.5 text-sm font-medium text-[#0b1222]"
+              className="min-h-[46px] w-full rounded-xl border border-[#24251e]/16 bg-[#f5f1e8] px-3.5 text-sm font-medium text-[#24251e]"
             >
               <option value="Live 3D Screen-Share Demo (20 min)">
                 Live 3D Screen-Share Demo (20 min)
@@ -190,7 +191,7 @@ export function BookingDialog({ openUnitId, onClose }: BookingDialogProps) {
           <button
             type="submit"
             disabled={submitting}
-            className="btn-shiny mt-1 inline-flex min-h-[48px] items-center justify-center rounded-full bg-[#0b1222] px-5 text-sm font-semibold text-white hover:bg-[#1e293b] disabled:opacity-60"
+            className="btn-shiny mt-1 inline-flex min-h-[48px] items-center justify-center rounded-full bg-[#24251e] px-5 text-sm font-semibold text-white hover:bg-[#3f4638] disabled:opacity-60"
           >
             {submitting ? "Confirming..." : "Confirm Session Request"}
           </button>
@@ -199,7 +200,7 @@ export function BookingDialog({ openUnitId, onClose }: BookingDialogProps) {
             <div
               role="status"
               aria-live="polite"
-              className="rounded-xl border border-[#2563eb]/20 bg-[#eff6ff] px-4 py-3 text-xs font-medium text-[#1d4ed8]"
+              className="rounded-xl border border-[#805d3b]/20 bg-[#eee5d6] px-4 py-3 text-xs font-medium text-[#795335]"
             >
               {statusMsg}
             </div>

@@ -46,10 +46,10 @@ export function AmenitiesGallery() {
               whileInView={{ opacity: 1, y: 0 }}
               viewport={{ once: true, amount: 0.4 }}
               transition={{ duration: 0.45 }}
-              className="font-mono-tech mb-4 flex items-center gap-3 text-xs font-semibold uppercase tracking-[0.2em] text-[#2563eb]"
+              className="font-mono-tech mb-4 flex items-center gap-3 text-xs font-semibold uppercase tracking-[0.2em] text-[#805d3b]"
             >
               <span>03</span>
-              <span className="h-px w-10 bg-[#2563eb]/45" aria-hidden="true" />
+              <span className="h-px w-10 bg-[#805d3b]/45" aria-hidden="true" />
               <span>Curated Lifestyle</span>
             </motion.div>
 
@@ -58,10 +58,10 @@ export function AmenitiesGallery() {
               whileInView={{ opacity: 1, y: 0 }}
               viewport={{ once: true, amount: 0.3 }}
               transition={{ duration: 0.6, ease: [0.22, 1, 0.36, 1] }}
-              className="max-w-2xl text-4xl font-bold leading-[1.06] tracking-[-0.03em] text-[#0b1222] sm:text-5xl lg:text-[54px]"
+              className="max-w-2xl text-4xl font-bold leading-[1.06] tracking-[-0.03em] text-[#24251e] sm:text-5xl lg:text-[54px]"
             >
               Spaces crafted for{" "}
-              <span className="font-serif-display bg-gradient-to-r from-[#2563eb] via-[#0284c7] to-[#06b6d4] bg-clip-text font-normal italic text-transparent">
+              <span className="font-serif-display bg-gradient-to-r from-[#805d3b] via-[#9b754d] to-[#9a784f] bg-clip-text font-normal italic text-transparent">
                 unhurried living
               </span>
             </motion.h2>
@@ -69,7 +69,7 @@ export function AmenitiesGallery() {
 
           <a
             href="#spatial-twin"
-            className="font-mono-tech inline-flex items-center gap-1.5 self-start text-xs font-semibold uppercase tracking-[0.16em] text-[#2563eb] hover:underline lg:self-auto"
+            className="font-mono-tech inline-flex items-center gap-1.5 self-start text-xs font-semibold uppercase tracking-[0.16em] text-[#805d3b] hover:underline lg:self-auto"
           >
             <span>Inspect Podium &amp; Roof in 3D</span>
             <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
@@ -77,7 +77,7 @@ export function AmenitiesGallery() {
         </div>
 
         {/* Pure Editorial Typography List (Zero Cards / Zero Boxes) */}
-        <div className="border-t border-[#0b1222]/15">
+        <div className="border-t border-[#24251e]/15">
           {LIFESTYLE_ENTRIES.map((entry, idx) => (
             <motion.article
               key={entry.index}
@@ -89,22 +89,22 @@ export function AmenitiesGallery() {
                 delay: idx * 0.08,
                 ease: [0.22, 1, 0.36, 1],
               }}
-              className="group grid gap-4 border-b border-[#0b1222]/12 py-9 transition-colors sm:py-11 lg:grid-cols-[0.22fr_0.95fr_1.35fr] lg:items-baseline lg:gap-10"
+              className="group grid gap-4 border-b border-[#24251e]/12 py-9 transition-colors sm:py-11 lg:grid-cols-[0.22fr_0.95fr_1.35fr] lg:items-baseline lg:gap-10"
             >
-              <span className="font-serif-display text-3xl italic text-[#2563eb] transition-transform duration-300 group-hover:translate-x-1.5 sm:text-4xl">
+              <span className="font-serif-display text-3xl italic text-[#805d3b] transition-transform duration-300 group-hover:translate-x-1.5 sm:text-4xl">
                 {entry.index}
               </span>
 
               <div>
-                <h3 className="text-2xl font-semibold tracking-tight text-[#0b1222] transition-colors group-hover:text-[#2563eb] sm:text-[26px]">
+                <h3 className="text-2xl font-semibold tracking-tight text-[#24251e] transition-colors group-hover:text-[#805d3b] sm:text-[26px]">
                   {entry.title}
                 </h3>
-                <span className="font-mono-tech mt-2 block text-[11px] font-semibold uppercase tracking-[0.14em] text-[#64748b]">
+                <span className="font-mono-tech mt-2 block text-[11px] font-semibold uppercase tracking-[0.14em] text-[#65675d]">
                   {entry.meta}
                 </span>
               </div>
 
-              <p className="text-[15px] leading-[1.78] text-[#475569] sm:text-base">
+              <p className="text-[15px] leading-[1.78] text-[#57594e] sm:text-base">
                 {entry.description}
               </p>
             </motion.article>
@@ -117,10 +117,10 @@ export function AmenitiesGallery() {
           whileInView={{ opacity: 1 }}
           viewport={{ once: true, amount: 0.5 }}
           transition={{ duration: 0.55 }}
-          className="font-mono-tech mt-10 flex flex-wrap items-center justify-between gap-4 text-[11px] font-semibold uppercase tracking-[0.18em] text-[#64748b]"
+          className="font-mono-tech mt-10 flex flex-wrap items-center justify-between gap-4 text-[11px] font-semibold uppercase tracking-[0.18em] text-[#65675d]"
         >
           <span>Vehicle-Free Podium</span>
-          <span className="text-[#2563eb]">EV-Ready Stilt &amp; Podium Bays</span>
+          <span className="text-[#805d3b]">EV-Ready Stilt &amp; Podium Bays</span>
           <span>24/7 Biometric &amp; CCTV Security</span>
           <span>Rainwater Harvesting</span>
         </motion.div>

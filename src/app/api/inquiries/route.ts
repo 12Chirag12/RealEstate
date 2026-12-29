@@ -30,7 +30,8 @@ export async function POST(request: Request) {
       ok: true,
       referenceId,
       receivedAt: new Date().toISOString(),
-      message: `Confirmed for ${name} (${referenceId}). Our spatial visualization team has prepared your ${body.inquiryType || "walkthrough"} brief for ${email}.`,
+      demo: true,
+      message: `Demo request processed. Your reference is ${referenceId}. No appointment was scheduled.`,
     });
   } catch {
     return NextResponse.json(

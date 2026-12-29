@@ -11,7 +11,7 @@ const PalgharGoogleMap = dynamic(
   {
     ssr: false,
     loading: () => (
-      <div className="grid h-full min-h-[430px] w-full place-items-center bg-[#f8fafc] text-xs font-medium text-slate-400 sm:min-h-[500px]">
+      <div className="grid h-full min-h-[430px] w-full place-items-center bg-[#faf6ed] text-xs font-medium text-slate-400 sm:min-h-[500px]">
         Loading Google Map...
       </div>
     ),
@@ -23,7 +23,7 @@ const PalgharLeafletMap = dynamic(
   {
     ssr: false,
     loading: () => (
-      <div className="grid h-full min-h-[430px] w-full place-items-center bg-[#f8fafc] text-xs font-medium text-slate-400 sm:min-h-[500px]">
+      <div className="grid h-full min-h-[430px] w-full place-items-center bg-[#faf6ed] text-xs font-medium text-slate-400 sm:min-h-[500px]">
         Loading Palghar map...
       </div>
     ),
@@ -121,10 +121,10 @@ export function LocationSection() {
               whileInView={{ opacity: 1, y: 0 }}
               viewport={{ once: true, amount: 0.4 }}
               transition={{ duration: 0.45 }}
-              className="font-mono-tech mb-3 flex items-center gap-3 text-xs font-semibold uppercase tracking-[0.2em] text-[#2563eb]"
+              className="font-mono-tech mb-3 flex items-center gap-3 text-xs font-semibold uppercase tracking-[0.2em] text-[#805d3b]"
             >
               <span>02</span>
-              <span className="h-px w-10 bg-[#2563eb]/45" aria-hidden="true" />
+              <span className="h-px w-10 bg-[#805d3b]/45" aria-hidden="true" />
               <span>Palghar Corridor · MMR North</span>
             </motion.div>
 
@@ -133,10 +133,10 @@ export function LocationSection() {
               whileInView={{ opacity: 1, y: 0 }}
               viewport={{ once: true, amount: 0.3 }}
               transition={{ duration: 0.6, ease: [0.22, 1, 0.36, 1] }}
-              className="max-w-2xl text-4xl font-bold leading-[1.06] tracking-[-0.03em] text-[#0b1222] sm:text-5xl"
+              className="max-w-2xl text-4xl font-bold leading-[1.06] tracking-[-0.03em] text-[#24251e] sm:text-5xl"
             >
               Anchored in calm,{" "}
-              <span className="font-serif-display bg-gradient-to-r from-[#2563eb] via-[#0284c7] to-[#06b6d4] bg-clip-text font-normal italic text-transparent">
+              <span className="font-serif-display bg-gradient-to-r from-[#805d3b] via-[#9b754d] to-[#9a784f] bg-clip-text font-normal italic text-transparent">
                 minutes from every corridor
               </span>
             </motion.h2>
@@ -146,7 +146,7 @@ export function LocationSection() {
           <div
             role="group"
             aria-label="Filter nearby landmarks"
-            className="inline-flex flex-wrap gap-1 self-start rounded-full border border-[#0b1222]/10 bg-white p-1 shadow-xs lg:self-auto"
+            className="inline-flex flex-wrap gap-1 self-start rounded-md border border-[#24251e]/10 bg-[#fbf8f1] p-1 shadow-xs lg:self-auto"
           >
             {CATEGORIES.map((cat) => {
               const active = filter === cat;
@@ -163,14 +163,14 @@ export function LocationSection() {
                     if (first) setActiveId(first.id);
                   }}
                   className={`relative rounded-full px-4 py-2 text-xs font-semibold transition-colors ${
-                    active ? "text-white" : "text-[#475569] hover:text-[#0b1222]"
+                    active ? "text-white" : "text-[#57594e] hover:text-[#24251e]"
                   }`}
                 >
                   {active && (
                     <motion.span
                       layoutId="location-filter-pill"
                       transition={{ type: "spring", stiffness: 360, damping: 30 }}
-                      className="absolute inset-0 rounded-full bg-[#0b1222]"
+                      className="absolute inset-0 rounded-full bg-[#24251e]"
                     />
                   )}
                   <span className="relative z-10">{cat}</span>
@@ -186,10 +186,10 @@ export function LocationSection() {
           whileInView={{ opacity: 1, y: 0 }}
           viewport={{ once: true, amount: 0.15 }}
           transition={{ duration: 0.55, ease: [0.22, 1, 0.36, 1] }}
-          className="grid overflow-hidden rounded-[32px] border border-[#0b1222]/12 bg-white shadow-[0_30px_80px_rgba(11,18,34,0.08)] lg:grid-cols-[1.18fr_0.82fr]"
+          className="grid overflow-hidden rounded-[32px] border border-[#24251e]/12 bg-[#fbf8f1] shadow-[0_30px_80px_rgba(11,18,34,0.08)] lg:grid-cols-[1.18fr_0.82fr]"
         >
           {/* LEFT: Actual White-Background Geographic Map with Live Pathway */}
-          <div className="relative overflow-hidden border-b border-[#0b1222]/10 bg-[#f8fafc] lg:border-b-0 lg:border-r">
+          <div className="relative overflow-hidden border-b border-[#24251e]/10 bg-[#faf6ed] lg:border-b-0 lg:border-r">
             {GOOGLE_MAPS_API_KEY ? (
               <PalgharGoogleMap
                 apiKey={GOOGLE_MAPS_API_KEY}
@@ -209,15 +209,15 @@ export function LocationSection() {
             )}
 
             {/* Floating Top-Left Coordinate Pill */}
-            <div className="font-mono-tech pointer-events-none absolute left-4 top-4 z-[500] inline-flex items-center gap-2 rounded-full border border-[#0b1222]/12 bg-white/95 px-3.5 py-1.5 text-[11px] font-semibold text-[#0b1222] shadow-md backdrop-blur-md">
-              <Compass className="h-3.5 w-3.5 text-[#2563eb]" aria-hidden="true" />
+            <div className="font-mono-tech pointer-events-none absolute left-4 top-4 z-[500] inline-flex items-center gap-2 rounded-md border border-[#24251e]/12 bg-[#fbf8f1]/95 px-3.5 py-1.5 text-[11px] font-semibold text-[#24251e] shadow-md backdrop-blur-md">
+              <Compass className="h-3.5 w-3.5 text-[#805d3b]" aria-hidden="true" />
               <span>19.6967° N · 72.7654° E · Palghar</span>
             </div>
 
             {/* Floating Bottom Route HUD */}
-            <div className="absolute bottom-4 left-4 right-4 z-[500] flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#0b1222]/12 bg-white/95 px-4 py-3 shadow-lg backdrop-blur-xl">
+            <div className="absolute bottom-4 left-4 right-4 z-[500] flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#24251e]/12 bg-[#fbf8f1]/95 px-4 py-3 shadow-lg backdrop-blur-xl">
               <div className="flex items-center gap-3">
-                <span className="grid h-9 w-9 flex-none place-items-center rounded-xl bg-[#eff6ff] text-[#2563eb]">
+                <span className="grid h-9 w-9 flex-none place-items-center rounded-xl bg-[#eee5d6] text-[#805d3b]">
                   {activeLandmark.category === "Coast" ? (
                     <Waves className="h-4 w-4" aria-hidden="true" />
                   ) : activeLandmark.id === "rail" || activeLandmark.id === "bullet" ? (
@@ -227,19 +227,19 @@ export function LocationSection() {
                   )}
                 </span>
                 <div>
-                  <strong className="block text-sm font-semibold text-[#0b1222]">
+                  <strong className="block text-sm font-semibold text-[#24251e]">
                     Route to {activeLandmark.name}
                   </strong>
-                  <span className="text-xs text-[#475569]">{activeLandmark.summary}</span>
+                  <span className="text-xs text-[#57594e]">{activeLandmark.summary}</span>
                 </div>
               </div>
 
               <div className="flex items-center gap-3">
                 <div className="font-mono-tech text-right">
-                  <strong className="block text-sm font-bold text-[#2563eb]">
+                  <strong className="block text-sm font-bold text-[#805d3b]">
                     {liveRoute?.timeText ?? activeLandmark.time}
                   </strong>
-                  <span className="text-[11px] text-[#64748b]">
+                  <span className="text-[11px] text-[#65675d]">
                     {liveRoute?.distanceText ?? activeLandmark.distance}
                   </span>
                 </div>
@@ -248,7 +248,7 @@ export function LocationSection() {
                   href={gmapsDirectionsUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex h-9 items-center gap-1 rounded-full bg-[#0b1222] px-3.5 text-xs font-semibold text-white transition-colors hover:bg-[#2563eb]"
+                  className="inline-flex h-9 items-center gap-1 rounded-full bg-[#24251e] px-3.5 text-xs font-semibold text-white transition-colors hover:bg-[#805d3b]"
                 >
                   <span>Directions</span>
                   <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
@@ -261,16 +261,16 @@ export function LocationSection() {
           <div className="flex flex-col justify-between gap-6 p-7 sm:p-9">
             <div>
               <div className="mb-5 flex items-center justify-between">
-                <span className="font-mono-tech inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.14em] text-[#2563eb]">
+                <span className="font-mono-tech inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.14em] text-[#805d3b]">
                   <MapPin className="h-3.5 w-3.5" aria-hidden="true" />
                   Click Any Destination
                 </span>
-                <span className="font-mono-tech text-[11px] text-[#64748b]">
+                <span className="font-mono-tech text-[11px] text-[#65675d]">
                   LIVE PATHWAY
                 </span>
               </div>
 
-              <div className="divide-y divide-[#0b1222]/10">
+              <div className="divide-y divide-[#24251e]/10">
                 {visibleLandmarks.map((item) => {
                   const active = item.id === activeLandmark.id;
                   return (
@@ -287,19 +287,19 @@ export function LocationSection() {
                           aria-hidden="true"
                           className={`mt-1.5 h-2.5 w-2.5 flex-none rounded-full transition-transform ${
                             active
-                              ? "scale-125 bg-[#2563eb] shadow-[0_0_10px_rgba(37,99,235,0.5)]"
-                              : "bg-slate-300 group-hover:bg-[#2563eb]"
+                              ? "scale-125 bg-[#805d3b] shadow-[0_0_10px_rgba(37,99,235,0.5)]"
+                              : "bg-slate-300 group-hover:bg-[#805d3b]"
                           }`}
                         />
                         <div>
                           <strong
                             className={`block text-base font-semibold transition-colors ${
-                              active ? "text-[#2563eb]" : "text-[#0b1222]"
+                              active ? "text-[#805d3b]" : "text-[#24251e]"
                             }`}
                           >
                             {item.name}
                           </strong>
-                          <span className="font-mono-tech text-[11px] text-[#64748b]">
+                          <span className="font-mono-tech text-[11px] text-[#65675d]">
                             {item.distance} · {item.ring}
                           </span>
                         </div>
@@ -308,8 +308,8 @@ export function LocationSection() {
                       <span
                         className={`font-mono-tech flex-none rounded-full px-3 py-1 text-xs font-semibold transition-colors ${
                           active
-                            ? "bg-[#0b1222] text-white"
-                            : "bg-[#f4f6fb] text-[#475569] group-hover:bg-[#eff6ff] group-hover:text-[#2563eb]"
+                            ? "bg-[#24251e] text-white"
+                            : "bg-[#f5f1e8] text-[#57594e] group-hover:bg-[#eee5d6] group-hover:text-[#805d3b]"
                         }`}
                       >
                         {item.time}
@@ -320,16 +320,16 @@ export function LocationSection() {
               </div>
             </div>
 
-            <div className="flex items-center justify-between gap-4 rounded-2xl border border-[#2563eb]/20 bg-[#eff6ff] px-5 py-4">
+            <div className="flex items-center justify-between gap-4 rounded-2xl border border-[#805d3b]/20 bg-[#eee5d6] px-5 py-4">
               <div>
-                <span className="font-mono-tech block text-[10px] font-semibold uppercase tracking-[0.14em] text-[#2563eb]">
+                <span className="font-mono-tech block text-[10px] font-semibold uppercase tracking-[0.14em] text-[#805d3b]">
                   Strategic Growth Belt
                 </span>
-                <strong className="mt-0.5 block text-sm font-semibold text-[#0b1222]">
+                <strong className="mt-0.5 block text-sm font-semibold text-[#24251e]">
                   Mumbai–Ahmedabad High-Speed Rail Corridor
                 </strong>
               </div>
-              <Navigation className="h-5 w-5 flex-none text-[#2563eb]" aria-hidden="true" />
+              <Navigation className="h-5 w-5 flex-none text-[#805d3b]" aria-hidden="true" />
             </div>
           </div>
         </motion.div>

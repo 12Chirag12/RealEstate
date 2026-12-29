@@ -1,15 +1,22 @@
 import * as THREE from "three";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
+import { HDRLoader } from "three/examples/jsm/loaders/HDRLoader.js";
+import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { EffectComposer } from "three/examples/jsm/postprocessing/EffectComposer.js";
 import { OutputPass } from "three/examples/jsm/postprocessing/OutputPass.js";
 import { SMAAPass } from "three/examples/jsm/postprocessing/SMAAPass.js";
+import { UnrealBloomPass } from "three/examples/jsm/postprocessing/UnrealBloomPass.js";
+import { Reflector } from "three/examples/jsm/objects/Reflector.js";
 import { N8AOPass } from "n8ao";
-import { type RenderMode, type SolarPresetKey } from "@/data/residences";
+import { COMMERCIAL_PROPERTY } from "@/data/propertyConfig";
+import { PROPERTY, type RenderMode, type SolarPresetKey } from "@/data/residences";
 import { SUN_PRESETS } from "@/lib/aranyaEngine";
 import { createPbrTextureSet, type AranyaTextureSet } from "@/lib/aranyaTextures";
 import {
+  bathroomWallSegments,
+  routeThroughSuite,
   canonicalToWorld,
   detectRoomAtCanonical,
   resolveSuiteCollision,
@@ -25,6 +32,24 @@ export { SUN_PRESETS };
 export type BlockCameraAngle = "aerial" | "podium" | "pool" | "roof";
 export type InteriorTheme = "oak-sage" | "marble-charcoal" | "coastal-travertine";
 
+export const GRAPHICS_OPTIONS = ["auto", "low", "balanced", "high", "ultra"] as const;
+export type GraphicsQuality = (typeof GRAPHICS_OPTIONS)[number];
+type RenderQuality = Exclude<GraphicsQuality, "auto">;
+
+const GRAPHICS_PROFILES = {
+  low: { pixelRatio: 0.65, shadowSize: 768 },
+  balanced: { pixelRatio: 1, shadowSize: 1024 },
+  high: { pixelRatio: 1.35, shadowSize: 1536 },
+  ultra: { pixelRatio: 1.75, shadowSize: 2048 },
+};
+
+const LIGHTING = {
+  morning: { sky: "#7eacd0", horizon: "#d8d9cc", sun: "#ffdfbc", sunPower: 2.05, skyPower: 0.7, exposure: 1.02, envPower: 0.42, facade: 0.18, fixtures: 1.0, hdr: "/aranya-morning.hdr" },
+  noon: { sky: "#629cce", horizon: "#cad8d5", sun: "#fffbef", sunPower: 2.35, skyPower: 0.72, exposure: 1.0, envPower: 0.42, facade: 0.1, fixtures: 0.85, hdr: "/aranya-daylight.hdr" },
+  golden: { sky: "#495d82", horizon: "#e2a273", sun: "#ffb46e", sunPower: 2.35, skyPower: 0.56, exposure: 1.05, envPower: 0.52, facade: 2.35, fixtures: 1.75, hdr: "/aranya-golden.hdr" },
+  dusk: { sky: "#172237", horizon: "#3c435c", sun: "#b4c9ff", sunPower: 0.22, skyPower: 0.2, exposure: 0.96, envPower: 0.24, facade: 2.95, fixtures: 3.4, hdr: "/aranya-night.hdr" },
+} satisfies Record<SolarPresetKey, { sky: string; horizon: string; sun: string; sunPower: number; skyPower: number; exposure: number; envPower: number; facade: number; fixtures: number; hdr: string }>;
+
 type GlbAssetKey =
   | "sofa"
   | "coffeeTable"
@@ -37,10 +62,17 @@ type GlbAssetKey =
   | "throwPillows"
   | "plant"
   | "plantBushy"
-  | "roundSideTable";
+  | "roundSideTable"
+  | "palm"
+  | "sedan"
+  | "shrub"
+  | "shrubLow"
+  | "fern"
+  | "streetLamp"
+  | "shelf";
 
 const GLTF_URLS: Record<GlbAssetKey, string> = {
-  sofa: "/models/sofa_03/sofa_03_1k.gltf",
+  sofa: "/aranya-sofa.glb",
   coffeeTable: "/models/coffee_table_round_01/coffee_table_round_01_1k.gltf",
   modernCoffeeTable: "/models/modern_coffee_table_02/modern_coffee_table_02_1k.gltf",
   diningChair: "/models/dining_chair_02/dining_chair_02_1k.gltf",
@@ -52,6 +84,13 @@ const GLTF_URLS: Record<GlbAssetKey, string> = {
   plant: "/models/potted_plant_02/potted_plant_02_1k.gltf",
   plantBushy: "/models/potted_plant_04/potted_plant_04_1k.gltf",
   roundSideTable: "/models/round_wooden_table_01/round_wooden_table_01_1k.gltf",
+  palm: "/aranya-palm.glb",
+  sedan: "/aranya-sedan.glb",
+  shrub: "/models/shrub_02/shrub_02_1k.gltf",
+  shrubLow: "/models/shrub_04/shrub_04_1k.gltf",
+  fern: "/models/fern_02/fern_02_1k.gltf",
+  streetLamp: "/models/street_lamp_02/street_lamp_02_1k.gltf",
+  shelf: "/models/Shelf_01/Shelf_01_1k.gltf",
 };
 
 export interface WalkTelemetry {
@@ -86,18 +125,16 @@ interface OrbitTransition {
 interface WalkGlide {
   startTime: number;
   duration: number;
-  fromLx: number;
-  fromLz: number;
+  points: { lx: number; lz: number; distance: number }[];
   fromYaw: number;
   fromPitch: number;
-  toLx: number;
-  toLz: number;
+  distance: number;
   toYaw: number;
   toPitch: number;
 }
 
-const FLOOR_BASE_Y = 4.2;
-const FLOOR_HEIGHT = 3.14;
+const FLOOR_BASE_Y = PROPERTY.podiumHeightM;
+const FLOOR_HEIGHT = PROPERTY.floorHeightM;
 const CLEAR_WALL_H = 2.86;
 const DIORAMA_WALL_H = 1.62;
 const CUTAWAY_WALL_H = 1.18;
@@ -123,15 +160,40 @@ export class AranyaWebGLScene {
   private renderer: THREE.WebGLRenderer;
   private composer: EffectComposer | null = null;
   private n8aoPass: N8AOPass | null = null;
+  private bloomPass: UnrealBloomPass | null = null;
+  private outputPass: OutputPass | null = null;
   private smaaPass: SMAAPass | null = null;
   private scene: THREE.Scene;
   private camera: THREE.PerspectiveCamera;
   private envRT: THREE.WebGLRenderTarget;
   private skyDome: THREE.Mesh;
+  private skyUniforms: {
+    uTime: { value: number };
+    uSunDir: { value: THREE.Vector3 };
+    uSkyTop: { value: THREE.Color };
+    uSkyMid: { value: THREE.Color };
+    uHorizon: { value: THREE.Color };
+    uCloudTint: { value: THREE.Color };
+    uSunColor: { value: THREE.Color };
+  };
   private sunLight: THREE.DirectionalLight;
   private hemiLight: THREE.HemisphereLight;
   private fillLight: THREE.DirectionalLight;
+  private bounceLight: THREE.DirectionalLight;
+  private quality: RenderQuality = "balanced";
+  private requestedQuality: GraphicsQuality = "auto";
+  private visible = true;
+  private frameCount = 0;
+  private sampleAt = performance.now();
+  private lowSamples = 0;
+  private assetsRequested = false;
+  private sunPreset: SolarPresetKey = COMMERCIAL_PROPERTY.defaultSolarPreset;
+  private environments = new Map<SolarPresetKey | "interior", THREE.DataTexture>();
+  private loadingEnvironments = new Set<SolarPresetKey | "interior">();
+  private surfaceMaps: THREE.Texture[] = [];
+  private poolAngle = false;
   private interiorLights: THREE.PointLight[] = [];
+  private reflectors: Reflector[] = [];
 
   private gltfAssets = new Map<GlbAssetKey, THREE.Group>();
   private interiorTheme: InteriorTheme = "oak-sage";
@@ -142,6 +204,7 @@ export class AranyaWebGLScene {
   private floorPlateGroup = new THREE.Group();
   private interiorWalkGroup = new THREE.Group();
   private floorHighlightMesh: THREE.Mesh;
+  private unitHighlightMesh: THREE.Mesh;
 
   private waypointMeshes: { roomId: string; group: THREE.Group; ring: THREE.Mesh }[] = [];
   private interactiveTowerMeshes: THREE.Object3D[] = [];
@@ -176,6 +239,7 @@ export class AranyaWebGLScene {
     tvScreen: THREE.MeshStandardMaterial;
     artCanvas: THREE.MeshStandardMaterial;
     warmGlow: THREE.MeshStandardMaterial;
+    facadeGlow: THREE.MeshStandardMaterial;
     mirror: THREE.MeshStandardMaterial;
     ceiling: THREE.MeshStandardMaterial;
     contactShadow: THREE.MeshBasicMaterial;
@@ -213,9 +277,11 @@ export class AranyaWebGLScene {
   private raycaster = new THREE.Raycaster();
   private rafId = 0;
   private lastFrameTime = performance.now();
+  private lastOrbitPose = new THREE.Vector4(Infinity, Infinity, Infinity, Infinity);
   private disposed = false;
   private lastTelemetryTime = 0;
 
+  public onPerformance?: (sample: { fps: number; quality: RenderQuality }) => void;
   public onOrbitChange?: (snap: CameraSnapshot) => void;
   public onWalkTelemetry?: (telemetry: WalkTelemetry) => void;
   public onWaypointClick?: (roomId: string) => void;
@@ -225,25 +291,27 @@ export class AranyaWebGLScene {
       canvas,
       antialias: true,
       alpha: false,
+      preserveDrawingBuffer: true,
       powerPreference: "high-performance",
     });
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    this.renderer.setPixelRatio(1);
     this.renderer.shadowMap.enabled = true;
-    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    this.renderer.shadowMap.autoUpdate = false;
+    this.renderer.shadowMap.type = THREE.PCFShadowMap;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.04;
+    this.renderer.toneMappingExposure = 0.96;
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
 
     this.scene = new THREE.Scene();
-    this.scene.background = new THREE.Color("#f3f6fc");
-    this.scene.fog = new THREE.Fog("#f3f6fc", 92, 260);
+    this.scene.background = new THREE.Color("#e2a273");
+    this.scene.fog = new THREE.Fog("#dba67c", 108, 310);
 
     // Physical Image-Based Lighting (IBL) for realistic glass, metal, & oak reflections
     const pmrem = new THREE.PMREMGenerator(this.renderer);
     const roomEnv = new RoomEnvironment();
     this.envRT = pmrem.fromScene(roomEnv, 0.04);
     this.scene.environment = this.envRT.texture;
-    this.scene.environmentIntensity = 0.68;
+    this.scene.environmentIntensity = 0.46;
     roomEnv.dispose();
     pmrem.dispose();
 
@@ -253,23 +321,109 @@ export class AranyaWebGLScene {
 
     this.textures = createPbrTextureSet();
 
-    // Soft atmospheric coastal sky dome visible out apartment windows & around block
-    this.skyDome = new THREE.Mesh(
-      new THREE.SphereGeometry(285, 32, 20),
-      new THREE.MeshBasicMaterial({
-        map: this.textures.skyTextures.noon,
-        side: THREE.BackSide,
-        fog: false,
-      })
-    );
+    // Real-time GLSL Volumetric FBM Cloud Canopy + Rayleigh Atmospheric Sky Dome
+    this.skyUniforms = {
+      uTime: { value: 0 },
+      uSunDir: { value: new THREE.Vector3(0.45, 0.72, 0.52).normalize() },
+      uSkyTop: { value: new THREE.Color("#7cb6f2") },
+      uSkyMid: { value: new THREE.Color("#dceafb") },
+      uHorizon: { value: new THREE.Color("#f3f6fc") },
+      uCloudTint: { value: new THREE.Color("#ffffff") },
+      uSunColor: { value: new THREE.Color("#fff5df") },
+    };
+    const skyShaderMat = new THREE.ShaderMaterial({
+      uniforms: this.skyUniforms,
+      side: THREE.BackSide,
+      depthWrite: false,
+      fog: false,
+      vertexShader: /* glsl */ `
+        varying vec3 vWorldDir;
+        void main() {
+          vec4 worldPos = modelMatrix * vec4(position, 1.0);
+          vWorldDir = normalize(position);
+          gl_Position = projectionMatrix * viewMatrix * worldPos;
+        }
+      `,
+      fragmentShader: /* glsl */ `
+        uniform float uTime;
+        uniform vec3 uSunDir;
+        uniform vec3 uSkyTop;
+        uniform vec3 uSkyMid;
+        uniform vec3 uHorizon;
+        uniform vec3 uCloudTint;
+        uniform vec3 uSunColor;
+        varying vec3 vWorldDir;
+
+        float hash21(vec2 p) {
+          p = fract(p * vec2(123.34, 456.21));
+          p += dot(p, p + 45.32);
+          return fract(p.x * p.y);
+        }
+
+        float noise2(vec2 p) {
+          vec2 i = floor(p);
+          vec2 f = fract(p);
+          f = f * f * (3.0 - 2.0 * f);
+          float a = hash21(i);
+          float b = hash21(i + vec2(1.0, 0.0));
+          float c = hash21(i + vec2(0.0, 1.0));
+          float d = hash21(i + vec2(1.0, 1.0));
+          return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+        }
+
+        float fbm(vec2 p) {
+          float v = 0.0;
+          float amp = 0.5;
+          mat2 rot = mat2(0.80, -0.60, 0.60, 0.80);
+          for (int i = 0; i < 4; i++) {
+            v += amp * noise2(p);
+            p = rot * p * 2.04 + vec2(11.3, 7.1);
+            amp *= 0.5;
+          }
+          return v;
+        }
+
+        void main() {
+          vec3 dir = normalize(vWorldDir);
+          float h = clamp(dir.y, 0.0, 1.0);
+          vec3 baseSky = mix(uHorizon, uSkyMid, smoothstep(0.0, 0.24, h));
+          baseSky = mix(baseSky, uSkyTop, smoothstep(0.18, 0.88, h));
+
+          // Solar forward scattering halo
+          float sunAmt = max(dot(dir, normalize(uSunDir)), 0.0);
+          baseSky += uSunColor * (pow(sunAmt, 12.0) * 0.16 + pow(sunAmt, 180.0) * 0.55);
+
+          // Planar projected volumetric FBM clouds above horizon
+          if (dir.y > 0.04) {
+            vec2 cloudUv = dir.xz / (dir.y + 0.18);
+            vec2 drift = vec2(uTime * 0.018, uTime * 0.007);
+            float d0 = fbm(cloudUv * 0.52 + drift);
+            float d1 = fbm(cloudUv * 1.15 - drift * 1.3 + vec2(d0 * 0.7));
+            float density = smoothstep(0.46, 0.82, d0 * 0.68 + d1 * 0.42);
+            float horizonFade = smoothstep(0.04, 0.22, dir.y);
+            // Directional light self-shadowing across cloud deck
+            float litSide = fbm((cloudUv + normalize(uSunDir.xz + vec2(0.001)) * 0.18) * 0.52 + drift);
+            float shade = clamp(0.68 + (d0 - litSide) * 1.45, 0.42, 1.0);
+            vec3 cloudCol = mix(uSkyMid * 0.92, uCloudTint * 1.04, shade);
+            cloudCol += uSunColor * pow(sunAmt, 6.0) * 0.18 * density;
+            baseSky = mix(baseSky, cloudCol, density * horizonFade * 0.68);
+          }
+
+          gl_FragColor = vec4(baseSky, 1.0);
+          #include <tonemapping_fragment>
+          #include <colorspace_fragment>
+        }
+      `,
+    });
+    this.skyDome = new THREE.Mesh(new THREE.SphereGeometry(285, 36, 24), skyShaderMat);
     this.scene.add(this.skyDome);
 
     this.mats = {
       stone: new THREE.MeshStandardMaterial({
         map: this.textures.travertineColor,
-        bumpMap: this.textures.travertineBump,
-        bumpScale: 0.015,
-        roughness: 0.78,
+        normalMap: this.textures.travertineNormal,
+        normalScale: new THREE.Vector2(0.65, 0.65),
+        roughness: 0.74,
         metalness: 0.03,
       }),
       whiteWall: new THREE.MeshStandardMaterial({
@@ -279,58 +433,61 @@ export class AranyaWebGLScene {
       }),
       interiorWall: new THREE.MeshStandardMaterial({
         color: "#ece7de",
-        bumpMap: this.textures.travertineBump,
-        bumpScale: 0.004,
+        normalMap: this.textures.travertineNormal,
+        normalScale: new THREE.Vector2(0.18, 0.18),
         roughness: 0.8,
         metalness: 0.02,
       }),
       slab: new THREE.MeshStandardMaterial({
-        color: "#ffffff",
-        roughness: 0.58,
+        color: "#e7e1d3",
+        roughness: 0.66,
         metalness: 0.04,
       }),
       marble: new THREE.MeshStandardMaterial({
         map: this.textures.marbleColor,
-        roughness: 0.16,
-        metalness: 0.04,
+        roughness: 0.14,
+        metalness: 0.05,
+        envMapIntensity: 1.28,
       }),
       slate: new THREE.MeshStandardMaterial({
-        color: "#29353c",
-        roughness: 0.34,
-        metalness: 0.65,
+        color: "#3a3c35",
+        roughness: 0.48,
+        metalness: 0.62,
       }),
       chrome: new THREE.MeshStandardMaterial({
         color: "#e2e8f0",
-        roughness: 0.16,
-        metalness: 0.92,
+        roughness: 0.14,
+        metalness: 0.94,
+        envMapIntensity: 1.25,
       }),
       teak: new THREE.MeshStandardMaterial({
         map: this.textures.teakColor,
-        bumpMap: this.textures.teakBump,
-        bumpScale: 0.014,
-        roughness: 0.52,
+        normalMap: this.textures.teakNormal,
+        normalScale: new THREE.Vector2(0.55, 0.55),
+        roughness: 0.48,
         metalness: 0.05,
       }),
       woodLight: new THREE.MeshStandardMaterial({
         map: this.textures.teakColor,
-        bumpMap: this.textures.teakBump,
-        bumpScale: 0.01,
+        normalMap: this.textures.teakNormal,
+        normalScale: new THREE.Vector2(0.45, 0.45),
         color: "#d49a6a",
-        roughness: 0.46,
+        roughness: 0.44,
         metalness: 0.04,
       }),
       oakFloor: new THREE.MeshStandardMaterial({
         map: this.textures.oakColor,
-        bumpMap: this.textures.oakBump,
-        bumpScale: 0.018,
-        roughness: 0.36,
-        metalness: 0.04,
+        normalMap: this.textures.oakNormal,
+        normalScale: new THREE.Vector2(0.62, 0.62),
+        roughness: 0.34,
+        metalness: 0.05,
+        envMapIntensity: 0.92,
       }),
       balconyTile: new THREE.MeshStandardMaterial({
         map: this.textures.paverColor,
-        bumpMap: this.textures.paverBump,
-        bumpScale: 0.018,
-        roughness: 0.82,
+        normalMap: this.textures.paverNormal,
+        normalScale: new THREE.Vector2(0.75, 0.75),
+        roughness: 0.8,
         metalness: 0.03,
       }),
       grass: new THREE.MeshStandardMaterial({
@@ -339,49 +496,55 @@ export class AranyaWebGLScene {
         metalness: 0.0,
       }),
       road: new THREE.MeshStandardMaterial({
-        color: "#e5ebf3",
+        color: "#53534c",
         roughness: 0.88,
         metalness: 0.02,
       }),
       glass: new THREE.MeshPhysicalMaterial({
-        color: "#a5d8e6",
+        color: "#8da7a3",
         transparent: true,
-        opacity: 0.3,
+        opacity: 0.37,
         roughness: 0.05,
-        metalness: 0.08,
+        metalness: 0.12,
         reflectivity: 0.94,
         clearcoat: 1.0,
         clearcoatRoughness: 0.04,
-        envMapIntensity: 1.45,
+        envMapIntensity: 0.95,
         depthWrite: false,
       }),
       water: new THREE.MeshPhysicalMaterial({
+        color: "#75b1ae",
         map: this.textures.poolTex,
-        roughness: 0.09,
-        metalness: 0.14,
+        normalMap: this.textures.poolNormal,
+        normalScale: new THREE.Vector2(0.75, 0.75),
+        transparent: true,
+        opacity: 0.56,
+        roughness: 0.06,
+        metalness: 0.12,
         clearcoat: 1.0,
-        clearcoatRoughness: 0.05,
+        clearcoatRoughness: 0.03,
+        envMapIntensity: 1.5,
       }),
       fabricSage: new THREE.MeshStandardMaterial({
         map: this.textures.fabricColor,
-        bumpMap: this.textures.fabricBump,
-        bumpScale: 0.004,
+        normalMap: this.textures.fabricNormal,
+        normalScale: new THREE.Vector2(0.42, 0.42),
         color: "#6b887a",
-        roughness: 0.9,
+        roughness: 0.88,
         metalness: 0.01,
       }),
       fabricSand: new THREE.MeshStandardMaterial({
         map: this.textures.fabricColor,
-        bumpMap: this.textures.fabricBump,
-        bumpScale: 0.004,
+        normalMap: this.textures.fabricNormal,
+        normalScale: new THREE.Vector2(0.42, 0.42),
         color: "#dfd4c3",
-        roughness: 0.88,
+        roughness: 0.86,
         metalness: 0.01,
       }),
       linenWhite: new THREE.MeshStandardMaterial({
         map: this.textures.fabricColor,
-        bumpMap: this.textures.fabricBump,
-        bumpScale: 0.003,
+        normalMap: this.textures.fabricNormal,
+        normalScale: new THREE.Vector2(0.32, 0.32),
         color: "#f7f5f0",
         transparent: true,
         opacity: 0.82,
@@ -393,16 +556,16 @@ export class AranyaWebGLScene {
         metalness: 0.02,
       }),
       accentBlue: new THREE.MeshStandardMaterial({
-        color: "#2563eb",
+        color: "#95693f",
         emissive: "#1d4ed8",
-        emissiveIntensity: 0.35,
+        emissiveIntensity: 3.1,
         roughness: 0.35,
       }),
       tvScreen: new THREE.MeshStandardMaterial({
         map: this.textures.tvScreenTex,
         emissive: "#ffffff",
         emissiveMap: this.textures.tvScreenTex,
-        emissiveIntensity: 0.72,
+        emissiveIntensity: 1.45,
         roughness: 0.12,
         metalness: 0.25,
       }),
@@ -413,13 +576,20 @@ export class AranyaWebGLScene {
       warmGlow: new THREE.MeshStandardMaterial({
         color: "#fff8eb",
         emissive: "#ffcf8a",
-        emissiveIntensity: 1.55,
+        emissiveIntensity: 5.2,
         roughness: 0.25,
+      }),
+      facadeGlow: new THREE.MeshStandardMaterial({
+        color: "#fff3df",
+        emissive: "#ffd296",
+        emissiveIntensity: 0.25,
+        roughness: 0.3,
       }),
       mirror: new THREE.MeshStandardMaterial({
         color: "#dce8f5",
-        metalness: 0.94,
-        roughness: 0.06,
+        metalness: 0.96,
+        roughness: 0.04,
+        envMapIntensity: 1.55,
       }),
       ceiling: new THREE.MeshStandardMaterial({
         color: "#ffffff",
@@ -433,17 +603,17 @@ export class AranyaWebGLScene {
         depthWrite: false,
       }),
       cadEdge: new THREE.LineBasicMaterial({
-        color: "#2563eb",
+        color: "#95693f",
         transparent: true,
         opacity: 0.48,
       }),
     };
 
-    // Lighting rig
-    this.hemiLight = new THREE.HemisphereLight("#ffffff", "#cfd8e8", 0.92);
+    // Multi-bounce Global Illumination Lighting Rig (Directional Sun + Sky Hemi + Bounce GI + Spherical-Harmonics LightProbe)
+    this.hemiLight = new THREE.HemisphereLight("#ffffff", "#dcd2c4", 0.52);
     this.scene.add(this.hemiLight);
 
-    this.sunLight = new THREE.DirectionalLight("#fffaf0", 1.75);
+    this.sunLight = new THREE.DirectionalLight("#fffaf0", 1.52);
     this.sunLight.castShadow = true;
     this.sunLight.shadow.mapSize.set(2048, 2048);
     this.sunLight.shadow.camera.near = 4;
@@ -456,30 +626,47 @@ export class AranyaWebGLScene {
     this.sunLight.shadow.bias = -0.00025;
     this.sunLight.shadow.normalBias = 0.024;
     this.scene.add(this.sunLight);
+    this.scene.add(this.sunLight.target);
 
-    this.fillLight = new THREE.DirectionalLight("#dbeafe", 0.55);
+    this.fillLight = new THREE.DirectionalLight("#dbeafe", 0.26);
     this.fillLight.position.set(-45, 32, -40);
     this.scene.add(this.fillLight);
 
-    // Highlight ring for hovered/selected floor in Full Block mode
-    const ringGeo = new THREE.BoxGeometry(25.2, 0.38, 21.2);
+    // Upward warm travertine ground-bounce light simulating indirect sunlight GI on overhangs & ceilings
+    this.bounceLight = new THREE.DirectionalLight("#ffedd6", 0.18);
+    this.bounceLight.position.set(16, -24, 18);
+    this.scene.add(this.bounceLight);
+
+    // Highlight ring for hovered/selected floor in Full Block mode (subtle idle accent, bright on hover)
+    const ringGeo = new THREE.BoxGeometry(25.05, 0.34, 21.05);
     const ringMat = new THREE.MeshBasicMaterial({
-      color: "#2563eb",
+      color: "#95693f",
       transparent: true,
-      opacity: 0.28,
+      opacity: 0.08,
       depthWrite: false,
     });
     this.floorHighlightMesh = new THREE.Mesh(ringGeo, ringMat);
     const ringWire = new THREE.LineSegments(
       new THREE.EdgesGeometry(ringGeo),
-      new THREE.LineBasicMaterial({ color: "#06b6d4" })
+      new THREE.LineBasicMaterial({ color: "#c59159", transparent: true, opacity: 0.36 })
     );
     this.floorHighlightMesh.add(ringWire);
     this.scene.add(this.floorHighlightMesh);
+    this.unitHighlightMesh = new THREE.Mesh(
+      new THREE.PlaneGeometry(10.4, 9.8),
+      new THREE.MeshBasicMaterial({ color: "#b28b51", transparent: true, opacity: 0.23, depthWrite: false })
+    );
+    this.unitHighlightMesh.rotation.x = -Math.PI / 2;
+    this.unitHighlightMesh.visible = false;
+    this.scene.add(this.unitHighlightMesh);
 
     this.buildSiteBlock();
     this.buildTowerFloors();
     this.buildRooftopPergola();
+    this.loadSiteModels();
+    this.batchOpaqueMeshes(this.siteGroup);
+    this.batchOpaqueMeshes(this.roofGroup);
+    this.towerFloors.forEach((floor) => this.batchOpaqueMeshes(floor, this.interactiveTowerMeshes));
 
     this.scene.add(this.siteGroup);
     this.scene.add(this.roofGroup);
@@ -487,9 +674,8 @@ export class AranyaWebGLScene {
     this.scene.add(this.interiorWalkGroup);
 
     this.rebuildActiveFloorGeometry();
-    this.setSunPreset("noon");
-    this.setupPostProcessing(w, h);
-    this.preloadGltfFurniture();
+    this.setSunPreset(COMMERCIAL_PROPERTY.defaultSolarPreset);
+    this.loadSurfaceMaps();
     this.updateOrbitCamera(0);
     this.resize();
     this.startLoop();
@@ -503,34 +689,242 @@ export class AranyaWebGLScene {
       });
       const composer = new EffectComposer(this.renderer, rt);
       const n8ao = new N8AOPass(this.scene, this.camera, w, h);
-      n8ao.configuration.aoSamples = 16;
-      n8ao.configuration.denoiseSamples = 10;
-      n8ao.configuration.aoRadius = 1.45;
-      n8ao.configuration.distanceFalloff = 1.0;
-      n8ao.configuration.intensity = 2.95;
+      n8ao.configuration.aoSamples = this.quality === "ultra" ? 24 : 12;
+      n8ao.configuration.denoiseSamples = 8;
+      n8ao.configuration.aoRadius = this.mode >= 2 ? 0.65 : 1.2;
+      n8ao.configuration.distanceFalloff = 1;
+      n8ao.configuration.intensity = 1.55;
       n8ao.configuration.gammaCorrection = false;
-      n8ao.configuration.halfRes = false;
+      n8ao.configuration.halfRes = true;
 
-      const outputPass = new OutputPass();
-      const smaaPass = new SMAAPass();
-
+      this.bloomPass = new UnrealBloomPass(new THREE.Vector2(w, h), 0.16, 0.35, 2.15);
+      this.outputPass = new OutputPass();
+      this.smaaPass = new SMAAPass();
       composer.addPass(n8ao);
-      composer.addPass(outputPass);
-      composer.addPass(smaaPass);
+      composer.addPass(this.bloomPass);
+      composer.addPass(this.outputPass);
+      composer.addPass(this.smaaPass);
 
       this.composer = composer;
       this.n8aoPass = n8ao;
-      this.smaaPass = smaaPass;
     } catch {
       this.composer = null;
       this.n8aoPass = null;
-      this.smaaPass = null;
+      this.bloomPass = null;
+    }
+  }
+
+  public setQuality(request: GraphicsQuality) {
+    this.requestedQuality = request;
+    this.lowSamples = 0;
+    this.applyQuality(request === "auto" ? "balanced" : request);
+  }
+
+  private applyQuality(quality: RenderQuality) {
+    this.quality = quality;
+    const profile = GRAPHICS_PROFILES[quality];
+    const ratio = Math.min(window.devicePixelRatio || 1, profile.pixelRatio);
+    this.renderer.setPixelRatio(ratio);
+    this.renderer.shadowMap.enabled = quality !== "low";
+    this.fillLight.visible = this.bounceLight.visible = quality !== "low";
+    const shadow = this.sunLight.shadow;
+    if (shadow.mapSize.x !== profile.shadowSize) {
+      shadow.map?.dispose();
+      shadow.map = null;
+      shadow.mapSize.setScalar(profile.shadowSize);
+    }
+    this.renderer.shadowMap.needsUpdate = true;
+    if (quality === "high" || quality === "ultra") {
+      if (!this.composer) this.setupPostProcessing(this.canvas.clientWidth, this.canvas.clientHeight);
+    }
+    if (this.n8aoPass) this.n8aoPass.configuration.aoSamples = quality === "ultra" ? 24 : 12;
+    this.composer?.setPixelRatio(ratio);
+    this.syncReflection();
+    this.frameCount = 0;
+    this.sampleAt = performance.now();
+    this.resize();
+  }
+
+  public setVisible(visible: boolean) {
+    this.visible = visible;
+    this.clearInputs();
+    this.frameCount = 0;
+    this.sampleAt = performance.now();
+  }
+
+  private syncReflection() {
+    for (const reflector of this.reflectors) reflector.visible = this.poolAngle && this.quality === "ultra";
+    this.mats.water.opacity = this.poolAngle && this.quality === "ultra" ? 0.65 : 0.97;
+  }
+
+  private loadEnvironment(key: SolarPresetKey | "interior") {
+    if (this.environments.has(key) || this.loadingEnvironments.has(key)) return;
+    this.loadingEnvironments.add(key);
+    const path = key === "interior" ? "/aranya-interior.hdr" : LIGHTING[key].hdr;
+    new HDRLoader().load(path, (texture) => {
+      if (this.disposed) {
+        texture.dispose();
+        return;
+      }
+      texture.mapping = THREE.EquirectangularReflectionMapping;
+      this.environments.set(key, texture);
+      this.syncLighting();
+    });
+  }
+
+  private loadSurfaceMaps() {
+    const loader = new THREE.TextureLoader();
+    const useMap = (path: string, repeatX: number, repeatY: number, isColor: boolean, assign: (map: THREE.Texture) => void) => {
+      loader.load(path, (map) => {
+        if (this.disposed) {
+          map.dispose();
+          return;
+        }
+        map.wrapS = map.wrapT = THREE.RepeatWrapping;
+        map.repeat.set(repeatX, repeatY);
+        map.anisotropy = Math.min(8, this.renderer.capabilities.getMaxAnisotropy());
+        if (isColor) map.colorSpace = THREE.SRGBColorSpace;
+        this.surfaceMaps.push(map);
+        assign(map);
+      });
+    };
+    const { road, slab, whiteWall } = this.mats;
+    useMap("/asphalt_03_diff.jpg", 12, 3, true, (map) => {
+      road.map = map;
+      road.color.set("#d6d3ce");
+      road.needsUpdate = true;
+    });
+    useMap("/asphalt_03_nor_gl.jpg", 12, 3, false, (map) => {
+      road.normalMap = map;
+      road.normalScale.setScalar(0.45);
+      road.needsUpdate = true;
+    });
+    useMap("/asphalt_03_arm.jpg", 12, 3, false, (map) => {
+      road.aoMap = road.roughnessMap = map;
+      road.needsUpdate = true;
+    });
+    useMap("/concrete_wall_006_nor_gl.jpg", 2, 1, false, (map) => {
+      slab.normalMap = whiteWall.normalMap = map;
+      slab.normalScale.setScalar(0.22);
+      whiteWall.normalScale.setScalar(0.22);
+      slab.needsUpdate = whiteWall.needsUpdate = true;
+    });
+    useMap("/concrete_wall_006_arm.jpg", 2, 1, false, (map) => {
+      slab.roughnessMap = whiteWall.roughnessMap = map;
+      slab.needsUpdate = whiteWall.needsUpdate = true;
+    });
+  }
+
+  private loadSiteModels() {
+    const loader = new GLTFLoader();
+    const palms: number[][] = [
+      [-6.2, 0.14, 16.4, 5.4],
+      [6.2, 0.14, 16.4, 5.8],
+      [-12.2, 0.12, 13.8, 4.9],
+      [12.4, 0.12, 13.9, 5.2],
+      [18.8, 0.14, 8.8, 6.1],
+      [18.6, 0.14, -9.2, 5.4],
+      [-17.5, 0.12, 4.5, 5.3],
+    ];
+    const cars: number[][] = [
+      [0.2, 0.14, 15.85, 1.57],
+      [-11.3, -0.28, 20.45, 1.51],
+      [10.8, -0.28, 22.45, -1.54],
+    ];
+    const shrubSpots: number[][] = [
+      [-9.8, 0.15, 15.2, 0.85], [-7.8, 0.15, 15.5, 0.72],
+      [7.8, 0.15, 15.5, 0.78], [9.8, 0.15, 15.2, 0.88],
+      [13.4, 0.15, 11.2, 0.82], [-14.2, 0.15, 10.6, 0.92],
+      [-14.6, 0.15, -8.5, 1.05], [16.8, 0.15, -11.4, 0.95],
+    ];
+    const podiumFerns: number[][] = [
+      [-11.4, 3.82, 9.45, 0.62], [-8.8, 3.82, 9.45, 0.56],
+      [-6.2, 3.82, 9.45, 0.65], [6.2, 3.82, 9.45, 0.6],
+      [8.8, 3.82, 9.45, 0.64], [11.4, 3.82, 9.45, 0.58],
+      [-5.2, 0.25, 14.5, 0.58], [5.2, 0.25, 14.5, 0.58],
+      [18.2, 0.24, 3.2, 0.56], [18.2, 0.24, -1.8, 0.58],
+    ];
+    const lamps: number[][] = [
+      [-16, -0.13, 17.3, Math.PI],
+      [-7.8, -0.13, 17.3, Math.PI],
+      [7.8, -0.13, 17.3, Math.PI],
+      [16, -0.13, 17.3, Math.PI],
+    ];
+
+    const populate = (
+      key: "palm" | "sedan" | "shrub" | "shrubLow" | "fern" | "streetLamp",
+      positions: number[][]
+    ) => {
+      positions.forEach(([x, y, z, scaleOrYaw], index) => {
+        if (key === "palm") {
+          if (!this.placeGltfAsset("palm", this.siteGroup, x, y, z, index * 2.1, scaleOrYaw, "y")) {
+            this.addPalmTree(this.siteGroup, x, y, z, scaleOrYaw, index + 1);
+          }
+        } else if (key === "sedan") {
+          if (!this.placeGltfAsset("sedan", this.siteGroup, x, y, z, scaleOrYaw, 1.45, "y")) {
+            this.addArchitecturalCar(this.siteGroup, x, y, z, scaleOrYaw);
+          }
+        } else if (key === "shrub") {
+          this.placeGltfAsset("shrub", this.siteGroup, x, y, z, index * 1.4, scaleOrYaw, "y");
+        } else if (key === "shrubLow") {
+          this.placeGltfAsset("shrubLow", this.siteGroup, x, y, z, index * 1.9, scaleOrYaw, "y");
+        } else if (key === "fern") {
+          this.placeGltfAsset("fern", this.siteGroup, x, y, z, index * 1.1, scaleOrYaw, "x");
+        } else if (key === "streetLamp") {
+          if (!this.placeGltfAsset("streetLamp", this.siteGroup, x, y, z, scaleOrYaw, 3.6, "y")) {
+            this.addBox(this.siteGroup, x, y, z, 0.12, 3.4, 0.12, this.mats.slate, { castShadow: false });
+          }
+          this.addBox(this.siteGroup, x, 3.35, z - 0.12, 0.2, 0.06, 0.2, this.mats.warmGlow, { castShadow: false });
+        }
+      });
+      this.renderer.shadowMap.needsUpdate = true;
+    };
+
+    const siteSpecs: Array<["palm" | "sedan" | "shrub" | "shrubLow" | "fern" | "streetLamp", number[][]]> = [
+      ["palm", palms],
+      ["sedan", cars],
+      ["shrub", shrubSpots],
+      ["shrubLow", [[-10.2, 0.35, 13.8, 0.55], [10.2, 0.35, 13.8, 0.55], [-4.8, 0.35, 13.2, 0.52], [4.8, 0.35, 13.2, 0.52]]],
+      ["fern", podiumFerns],
+      ["streetLamp", lamps],
+    ];
+
+    for (const [key, positions] of siteSpecs) {
+      loader.load(GLTF_URLS[key], ({ scene }) => {
+        if (this.disposed) {
+          this.disposeAsset(scene);
+          return;
+        }
+        scene.traverse((part) => {
+          if (part instanceof THREE.Mesh) {
+            part.userData.sharedAsset = true;
+            part.castShadow = true;
+            part.receiveShadow = true;
+            if (key === "sedan" && part.material instanceof THREE.MeshStandardMaterial) {
+              const col = part.material.color;
+              // Replace bright cyan/cartoon car paint with luxury dark obsidian metallic coat
+              if (col.b > 0.5 && col.r < 0.45) {
+                part.material.color.set("#1f242c");
+                part.material.metalness = 0.78;
+                part.material.roughness = 0.22;
+              }
+            }
+          }
+        });
+        this.gltfAssets.set(key, scene);
+        populate(key, positions);
+      }, undefined, () => {
+        if (!this.disposed) populate(key, positions);
+      });
     }
   }
 
   private preloadGltfFurniture() {
+    if (this.assetsRequested) return;
+    this.assetsRequested = true;
     const loader = new GLTFLoader();
-    const entries = Object.entries(GLTF_URLS) as [GlbAssetKey, string][];
+    const skip = new Set<GlbAssetKey>(["palm", "sedan", "shrub", "shrubLow", "fern", "streetLamp"]);
+    const entries = (Object.entries(GLTF_URLS) as [GlbAssetKey, string][]).filter(([key]) => !skip.has(key));
     Promise.allSettled(
       entries.map(
         ([key, url]) =>
@@ -538,7 +932,10 @@ export class AranyaWebGLScene {
             loader.load(
               url,
               (gltf) => {
-                if (this.disposed) return resolve();
+                if (this.disposed) {
+                  this.disposeAsset(gltf.scene);
+                  return resolve();
+                }
                 const root = gltf.scene;
                 root.traverse((child) => {
                   if (child instanceof THREE.Mesh) {
@@ -560,8 +957,11 @@ export class AranyaWebGLScene {
           })
       )
     ).then(() => {
-      if (!this.disposed && this.mode > 0) {
+      if (!this.disposed && this.mode >= 2) {
         this.rebuildActiveFloorGeometry();
+        this.syncLighting();
+      } else if (!this.disposed) {
+        this.renderer.shadowMap.needsUpdate = true;
       }
     });
   }
@@ -646,6 +1046,35 @@ export class AranyaWebGLScene {
     return mesh;
   }
 
+  /** Renders repeated architectural boxes (mullions, louvers, rafters) in one GPU InstancedMesh batch. */
+  private addInstancedBoxes(
+    parent: THREE.Object3D,
+    boxes: ReadonlyArray<{ x: number; yBase: number; z: number }>,
+    w: number,
+    h: number,
+    d: number,
+    mat: THREE.Material,
+    options?: { castShadow?: boolean; receiveShadow?: boolean; floorUserData?: number }
+  ): THREE.InstancedMesh | null {
+    if (boxes.length === 0) return null;
+    const geo = new THREE.BoxGeometry(w, h, d);
+    const inst = new THREE.InstancedMesh(geo, mat, boxes.length);
+    const dummy = new THREE.Object3D();
+    for (let i = 0; i < boxes.length; i++) {
+      dummy.position.set(boxes[i].x, boxes[i].yBase + h * 0.5, boxes[i].z);
+      dummy.updateMatrix();
+      inst.setMatrixAt(i, dummy.matrix);
+    }
+    inst.instanceMatrix.needsUpdate = true;
+    inst.castShadow = options?.castShadow ?? true;
+    inst.receiveShadow = options?.receiveShadow ?? true;
+    if (options?.floorUserData !== undefined) {
+      inst.userData.floor = options.floorUserData;
+    }
+    parent.add(inst);
+    return inst;
+  }
+
   private addRoundedBox(
     parent: THREE.Object3D,
     x: number,
@@ -672,25 +1101,65 @@ export class AranyaWebGLScene {
   }
 
   private addPalmTree(parent: THREE.Object3D, x: number, yBase: number, z: number, height: number, seedVal: number) {
-    const trunkMat = new THREE.MeshStandardMaterial({ color: "#78624d", roughness: 0.9 });
-    const frondMat = new THREE.MeshStandardMaterial({ color: "#5c864b", roughness: 0.72, side: THREE.DoubleSide });
+    const trunkMat = new THREE.MeshStandardMaterial({ color: "#725c47", roughness: 0.92 });
+    const frondMat = new THREE.MeshStandardMaterial({
+      map: this.textures.grassColor,
+      color: "#4f7b42",
+      roughness: 0.68,
+      side: THREE.DoubleSide,
+    });
     const g = new THREE.Group();
     g.position.set(x, yBase, z);
-    const lean = ((seedVal % 3) - 1) * 0.06;
-    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.2, height, 8), trunkMat);
-    trunk.position.y = height * 0.5;
-    trunk.rotation.z = lean;
-    trunk.castShadow = true;
-    g.add(trunk);
+    const leanX = ((seedVal % 3) - 1) * 0.08;
+    const leanZ = (((seedVal + 1) % 3) - 1) * 0.05;
 
+    // Segmented naturally curved ringed palm trunk
+    const segs = 6;
+    const segH = height / segs;
+    let curX = 0;
+    let curY = 0;
+    let curZ = 0;
+    for (let s = 0; s < segs; s++) {
+      const t0 = s / segs;
+      const t1 = (s + 1) / segs;
+      const rBot = 0.2 * (1 - t0 * 0.45);
+      const rTop = 0.2 * (1 - t1 * 0.45);
+      const dx = leanX * (t1 * t1) * height * 0.25;
+      const dz = leanZ * (t1 * t1) * height * 0.25;
+      const seg = new THREE.Mesh(new THREE.CylinderGeometry(rTop, rBot, segH + 0.04, 10), trunkMat);
+      seg.position.set(curX + dx * 0.5, curY + segH * 0.5, curZ + dz * 0.5);
+      seg.rotation.z = -Math.atan2(dx, segH);
+      seg.rotation.x = Math.atan2(dz, segH);
+      seg.castShadow = true;
+      g.add(seg);
+      curX += dx;
+      curY += segH;
+      curZ += dz;
+    }
+
+    // 11 sculpted parabolic arching ribbon palm fronds
     const crownTop = new THREE.Group();
-    crownTop.position.set(-Math.sin(lean) * height * 0.5, height * 0.98, 0);
-    for (let f = 0; f < 7; f++) {
-      const ang = (f / 7) * Math.PI * 2 + seedVal;
-      const frond = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.04, height * 0.48), frondMat);
-      frond.position.set(Math.sin(ang) * height * 0.22, -0.1, Math.cos(ang) * height * 0.22);
+    crownTop.position.set(curX, curY - 0.08, curZ);
+    const frondLen = height * 0.46;
+    const frondGeo = new THREE.PlaneGeometry(0.42, frondLen, 2, 7);
+    const pos = frondGeo.attributes.position;
+    for (let i = 0; i < pos.count; i++) {
+      const vx = pos.getX(i);
+      const vy = pos.getY(i) + frondLen * 0.5; // 0 .. frondLen
+      const frac = vy / frondLen;
+      const taper = Math.sin(frac * Math.PI) * 0.9 + 0.12;
+      const archY = Math.sin(frac * Math.PI * 0.72) * 0.52 - frac * frac * 0.95;
+      pos.setXYZ(i, vx * taper, archY, vy);
+    }
+    frondGeo.computeVertexNormals();
+
+    for (let f = 0; f < 11; f++) {
+      const tier = f % 2;
+      const ang = (f / 11) * Math.PI * 2 + seedVal * 0.7;
+      const frond = new THREE.Mesh(frondGeo, frondMat);
       frond.rotation.y = ang;
-      frond.rotation.x = 0.34;
+      frond.rotation.x = tier === 0 ? -0.18 : 0.06;
+      frond.scale.setScalar(tier === 0 ? 0.92 : 1.05);
       frond.castShadow = true;
       crownTop.add(frond);
     }
@@ -712,42 +1181,71 @@ export class AranyaWebGLScene {
     this.addContactShadow(g, 0, 0.015, 0, 2.5, 5.1);
     const body = this.mats.slab;
     const cabinGlass = this.mats.slate;
-    this.addRoundedBox(g, 0, 0.14, 0, 1.85, 0.62, 4.35, body, 0.14);
-    this.addRoundedBox(g, 0, 0.72, -0.18, 1.56, 0.54, 2.15, cabinGlass, 0.16);
+    this.addRoundedBox(g, 0, 0.16, 0, 1.84, 0.5, 4.45, body, 0.16);
+    this.addRoundedBox(g, 0, 0.56, -0.22, 1.48, 0.48, 2.15, cabinGlass, 0.18);
+    // Crisp metallic alloy wheels & subtle LED light strip
     for (const wx of [-0.88, 0.88]) {
-      for (const wz of [-1.35, 1.35]) {
-        const wheel = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.32, 0.22, 16), this.mats.slate);
-        wheel.rotation.z = Math.PI / 2;
-        wheel.position.set(wx, 0.32, wz);
-        wheel.castShadow = true;
-        g.add(wheel);
+      for (const wz of [-1.36, 1.36]) {
+        const tire = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.32, 0.22, 18), this.mats.slate);
+        tire.rotation.z = Math.PI / 2;
+        tire.position.set(wx, 0.32, wz);
+        tire.castShadow = true;
+        g.add(tire);
+        const rim = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, 0.23, 14), this.mats.chrome);
+        rim.rotation.z = Math.PI / 2;
+        rim.position.set(wx, 0.32, wz);
+        g.add(rim);
       }
     }
+    this.addBox(g, 0, 0.44, 2.22, 1.56, 0.06, 0.04, this.mats.warmGlow, { castShadow: false });
     parent.add(g);
   }
 
   private addTree(parent: THREE.Object3D, x: number, yBase: number, z: number, height: number, seedVal: number) {
-    const treeMat = new THREE.MeshStandardMaterial({
-      color: seedVal % 2 === 0 ? "#557a46" : "#6c8f53",
+    const leafDark = new THREE.MeshStandardMaterial({
+      map: this.textures.grassColor,
+      color: "#384f2c",
       roughness: 0.9,
     });
-    const trunkMat = new THREE.MeshStandardMaterial({ color: "#6b5540", roughness: 0.92 });
+    const leafLight = new THREE.MeshStandardMaterial({
+      map: this.textures.grassColor,
+      color: "#4a6339",
+      roughness: 0.86,
+    });
+    const trunkMat = new THREE.MeshStandardMaterial({ color: "#524132", roughness: 0.94 });
     const g = new THREE.Group();
     g.position.set(x, yBase, z);
-    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.16, height * 0.52, 6), trunkMat);
-    trunk.position.y = height * 0.26;
+
+    const trunkH = height * 0.46;
+    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.16, trunkH, 7), trunkMat);
+    trunk.position.y = trunkH * 0.5;
     trunk.castShadow = true;
     g.add(trunk);
 
-    const offsets = [
-      [0, height * 0.68, 0, height * 0.27],
-      [height * 0.13, height * 0.58, height * 0.08, height * 0.21],
-      [-height * 0.12, height * 0.6, -height * 0.09, height * 0.2],
-    ];
-    for (const [ox, oy, oz, r] of offsets) {
-      const crown = new THREE.Mesh(new THREE.IcosahedronGeometry(r, 1), treeMat);
-      crown.position.set(ox, oy, oz);
-      crown.scale.y = 1.15;
+    for (let b = 0; b < 3; b++) {
+      const ang = (b / 3) * Math.PI * 2 + seedVal;
+      const limb = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.065, height * 0.28, 5), trunkMat);
+      limb.position.set(Math.cos(ang) * 0.18, trunkH * 0.92, Math.sin(ang) * 0.18);
+      limb.rotation.z = -Math.cos(ang) * 0.55;
+      limb.rotation.x = Math.sin(ang) * 0.55;
+      limb.castShadow = true;
+      g.add(limb);
+    }
+
+    // Layered irregular architectural foliage crown instead of spherical lollipop blobs
+    for (let c = 0; c < 14; c++) {
+      const a = (c / 14) * Math.PI * 2 + seedVal * 1.1;
+      const tier = c % 3;
+      const rad = height * (0.14 + tier * 0.1);
+      const oy = height * (0.54 + (2 - tier) * 0.13);
+      const leafW = height * (0.28 - tier * 0.03);
+      const crown = new THREE.Mesh(
+        new THREE.DodecahedronGeometry(leafW * 0.55, 1),
+        (c + seedVal) % 2 === 0 ? leafDark : leafLight
+      );
+      crown.position.set(Math.cos(a) * rad, oy, Math.sin(a) * rad);
+      crown.scale.set(1.35, 0.58, 1.18);
+      crown.rotation.set(((c * 3) % 5) * 0.15, a, ((c * 7) % 5) * 0.12);
       crown.castShadow = true;
       crown.receiveShadow = true;
       g.add(crown);
@@ -756,70 +1254,90 @@ export class AranyaWebGLScene {
   }
 
   private buildSiteBlock() {
-    // Masterplan ground plane & subtle coastal horizon fade
-    const ground = new THREE.Mesh(
-      new THREE.CircleGeometry(280, 48),
-      new THREE.MeshStandardMaterial({ color: "#eef2f9", roughness: 0.96, metalness: 0.0 })
-    );
-    ground.rotation.x = -Math.PI / 2;
-    ground.position.y = -0.34;
-    ground.receiveShadow = true;
-    this.siteGroup.add(ground);
+    // Roads & curved arrival forecourt inspired by coastal luxury tower arrival
+    const avenue = this.addBox(this.siteGroup, 0, -0.33, 21.5, 174, 0.04, 7.6, this.mats.road, { castShadow: false });
+    const sideStreet = this.addBox(this.siteGroup, 26, -0.32, -1, 138, 0.04, 6.8, this.mats.road, { castShadow: false });
+    sideStreet.rotation.y = Math.PI / 2;
+    avenue.receiveShadow = sideStreet.receiveShadow = true;
 
-    // Subtle 3D architectural grid on ground plane
-    const grid = new THREE.GridHelper(150, 38, 0x93c5fd, 0xdbeafe);
-    grid.position.y = -0.325;
-    const gridMats = Array.isArray(grid.material) ? grid.material : [grid.material];
-    gridMats.forEach((m) => {
-      m.transparent = true;
-      m.opacity = 0.28;
-    });
-    this.siteGroup.add(grid);
+    // Paved semicircular Porte-Cochère driveway loop leading up to arrival plaza
+    const driveMat = this.mats.balconyTile;
+    const driveArc = new THREE.Mesh(new THREE.RingGeometry(6.8, 11.4, 36, 1, 0, Math.PI), driveMat);
+    driveArc.rotation.x = -Math.PI / 2;
+    driveArc.position.set(0, -0.27, 17.6);
+    driveArc.receiveShadow = true;
+    this.siteGroup.add(driveArc);
 
-    // Surrounding urban block avenues & neighbor context silhouettes (subtle light porcelain pads)
-    this.addBox(this.siteGroup, 0, -0.33, 21.5, 96, 0.04, 6.2, this.mats.road, { castShadow: false });
-    this.addBox(this.siteGroup, 26, -0.33, 0, 6.2, 0.04, 72, this.mats.road, { castShadow: false });
-    const neighborMat = new THREE.MeshStandardMaterial({
-      color: "#e6ecf5",
-      roughness: 0.88,
-      transparent: true,
-      opacity: 0.82,
-    });
-    const neighborPads: [number, number, number, number, number][] = [
-      [-34, 16, 12, 10, 12],
-      [-35, -14, 14, 14, 14],
-      [38, -16, 13, 18, 13],
-      [38, 18, 11, 12, 12],
-      [0, -34, 24, 9, 12],
+    const markings = new THREE.MeshStandardMaterial({ color: "#cfc8b2", roughness: 0.89 });
+    const laneMarks = [];
+    for (let x = -77; x <= 77; x += 6) {
+      if (Math.abs(x - 26) > 5 && Math.abs(x) > 8) laneMarks.push({ x, yBase: -0.28, z: 21.5 });
+    }
+    this.addInstancedBoxes(this.siteGroup, laneMarks, 2.6, 0.012, 0.11, markings, { castShadow: false });
+    for (const x of [-9.5, 9.5]) {
+      const stripes = Array.from({ length: 7 }, (_, stripe) => ({ x, yBase: -0.278, z: 18.8 + stripe * 0.87 }));
+      this.addInstancedBoxes(this.siteGroup, stripes, 2.4, 0.012, 0.31, markings, { castShadow: false });
+    }
+    this.addBox(this.siteGroup, 0, -0.29, 17.35, 90, 0.17, 1.5, this.mats.balconyTile, { castShadow: false });
+    this.addBox(this.siteGroup, 22.15, -0.29, -2, 1.55, 0.17, 62, this.mats.balconyTile, { castShadow: false });
+
+    // Realistic metropolitan/coastal mid-rise and high-rise skyline context (slender glass & limestone towers)
+    const neighborStone = new THREE.MeshStandardMaterial({ color: "#9c9487", roughness: 0.84 });
+    const neighborGlass = new THREE.MeshStandardMaterial({ color: "#2d3948", roughness: 0.25, metalness: 0.65 });
+    const band = new THREE.MeshStandardMaterial({ color: "#bfb7aa", roughness: 0.78 });
+    const contextTowers: [number, number, number, number, number][] = [
+      [-48, 12, 12, 19, 12],
+      [-52, -24, 15, 28, 13],
+      [48, -22, 14, 32, 13],
+      [50, 18, 12, 22, 12],
+      [-14, -52, 18, 24, 12],
+      [22, -56, 15, 30, 12],
     ];
-    for (const [nx, nz, nw, nh, nd] of neighborPads) {
-      this.addBox(this.siteGroup, nx, -0.32, nz, nw, nh, nd, neighborMat, { castShadow: false, addWire: true });
-      for (let ly = 3.2; ly < nh - 1; ly += 3.2) {
-        this.addBox(this.siteGroup, nx, -0.32 + ly, nz, nw + 0.14, 0.14, nd + 0.14, this.mats.slab, {
-          castShadow: false,
-        });
+    for (const [x, z, width, height, depth] of contextTowers) {
+      this.addBox(this.siteGroup, x, -0.32, z, width, height, depth, neighborStone, { castShadow: false });
+      this.addBox(this.siteGroup, x, -0.2, z, width + 0.08, height - 1.2, depth * 0.66, neighborGlass, { castShadow: false });
+      this.addBox(this.siteGroup, x, height - 0.32, z, width + 0.38, 0.32, depth + 0.38, band, { castShadow: false });
+      const frontGlaze = [];
+      for (let level = 2.6; level < height - 1.5; level += 3.1) {
+        for (const facing of [-1, 1]) {
+          frontGlaze.push({ x, yBase: level, z: z + facing * (depth / 2 + 0.02) });
+        }
       }
+      this.addInstancedBoxes(this.siteGroup, frontGlaze, width * 0.82, 0.24, 0.06, band, { castShadow: false });
     }
 
-    // Soft coastal hillside silhouettes along far eastern horizon
-    const hillMat = new THREE.MeshStandardMaterial({ color: "#dce6da", roughness: 0.96 });
-    for (const [hx, hz, hr] of [
-      [118, -32, 26],
-      [126, 18, 32],
-      [112, 62, 22],
-    ]) {
-      const hill = new THREE.Mesh(new THREE.ConeGeometry(hr, hr * 0.52, 8), hillMat);
-      hill.position.set(hx, hr * 0.22 - 0.34, hz);
-      this.siteGroup.add(hill);
+    // Muted coastal landscape ground fading cleanly into sunset HDRI horizon (zero neon-green cones/balls)
+    const grassMap = this.textures.grassColor.clone();
+    grassMap.repeat.setScalar(42);
+    this.surfaceMaps.push(grassMap);
+    const terrainMaterial = new THREE.MeshStandardMaterial({
+      map: grassMap,
+      color: "#697159",
+      roughness: 0.96,
+      envMapIntensity: 0.2,
+    });
+    const terrain = new THREE.PlaneGeometry(420, 420, 48, 48);
+    terrain.rotateX(-Math.PI / 2);
+    const position = terrain.attributes.position;
+    for (let vertex = 0; vertex < position.count; vertex++) {
+      const x = position.getX(vertex);
+      const z = position.getZ(vertex);
+      const r = Math.hypot(x, z);
+      const gentle = Math.min(1, Math.max(0, (r - 85) / 55)) * (Math.sin(x * 0.04) * Math.cos(z * 0.04) * 2.2);
+      position.setY(vertex, gentle - 0.36);
     }
+    terrain.computeVertexNormals();
+    const terrainMesh = new THREE.Mesh(terrain, terrainMaterial);
+    terrainMesh.receiveShadow = true;
+    this.siteGroup.add(terrainMesh);
 
-    // Site plinth ambient contact shadow & courtyard base
+    // Clean site plinth & landscaped travertine courtyard
     this.addContactShadow(this.siteGroup, 0, -0.326, 0, 44, 38);
     this.addBox(this.siteGroup, 0, -0.32, 0, 36.6, 0.39, 31.6, this.mats.stone, { addWire: true });
     this.addBox(this.siteGroup, 0, 0.07, 0, 35.8, 0.05, 30.8, this.mats.balconyTile, { castShadow: false });
     this.addBox(this.siteGroup, 0, 0.12, 0, 27, 0.1, 23, this.mats.stone, { castShadow: false });
 
-    // Arrival stepped plaza stairs + Porte-Cochère architectural canopy (South front z = +15..+12)
+    // Sculpted Arrival Plaza + Slatted Timber Porte-Cochère Canopy
     for (let i = 0; i < 6; i++) {
       this.addBox(
         this.siteGroup,
@@ -832,21 +1350,25 @@ export class AranyaWebGLScene {
         this.mats.slab
       );
     }
-    this.addBox(this.siteGroup, 0, 3.85, 13.6, 8.8, 0.24, 4.4, this.mats.slab, { addWire: true });
-    this.addBox(this.siteGroup, 0, 4.09, 13.6, 7.6, 0.08, 3.6, this.mats.teak, { castShadow: false });
-    for (const cx of [-3.6, 3.6]) {
-      this.addBox(this.siteGroup, cx, 0.22, 15.2, 0.34, 3.65, 0.34, this.mats.slate);
+    this.addBox(this.siteGroup, 0, 3.85, 13.6, 9.0, 0.22, 4.5, this.mats.slab, { addWire: true });
+    this.addBox(this.siteGroup, 0, 4.07, 13.6, 9.04, 0.05, 4.54, this.mats.slate, { castShadow: false });
+    this.addBox(this.siteGroup, 0, 3.82, 13.6, 8.2, 0.04, 3.9, this.mats.teak, { castShadow: false });
+    const porteRibs: { x: number; yBase: number; z: number }[] = [];
+    for (let rx = -3.6; rx <= 3.6; rx += 0.45) {
+      porteRibs.push({ x: rx, yBase: 3.74, z: 13.6 });
     }
-    // Two sleek architectural studio vehicles at arrival roundabout
-    this.addArchitecturalCar(this.siteGroup, -6.5, -0.31, 21.4, Math.PI / 2);
-    this.addArchitecturalCar(this.siteGroup, 8.2, -0.31, 21.6, -Math.PI / 2);
-
-    // Coastal palms flanking the arrival plaza & pool deck
-    this.addPalmTree(this.siteGroup, -5.8, 0.14, 16.4, 5.2, 1);
-    this.addPalmTree(this.siteGroup, 5.8, 0.14, 16.4, 5.6, 2);
-    this.addPalmTree(this.siteGroup, 18.8, 0.14, 8.8, 6.1, 3);
-    this.addPalmTree(this.siteGroup, 18.6, 0.14, -9.2, 5.4, 4);
-
+    this.addInstancedBoxes(this.siteGroup, porteRibs, 0.07, 0.09, 3.8, this.mats.woodLight);
+    this.addBox(this.siteGroup, 0, 3.78, 15.3, 6.2, 0.04, 0.08, this.mats.facadeGlow, { castShadow: false });
+    for (const cx of [-3.7, 3.7]) {
+      this.addBox(this.siteGroup, cx, 0.22, 15.2, 0.42, 3.65, 0.42, this.mats.stone);
+    }
+    // Glowing warm lobby glass arrival vestibule inside podium front
+    this.addBox(this.siteGroup, 0, 0.68, 8.05, 7.2, 3.05, 0.14, this.mats.glass, { castShadow: false });
+    this.addBox(this.siteGroup, 0, 3.45, 7.6, 6.8, 0.18, 0.18, this.mats.facadeGlow, { castShadow: false });
+    // Courtyard manicured hedge border strips
+    for (const s of [-1, 1]) {
+      this.addBox(this.siteGroup, s * 8.4, 0.4, 15.1, 8.8, 0.38, 0.42, this.mats.grass);
+    }
     // Warm pathway bollards along arrival steps
     for (const bx of [-4.2, 4.2]) {
       for (const bz of [16.8, 13.6]) {
@@ -869,12 +1391,29 @@ export class AranyaWebGLScene {
       }
     }
 
-    // 20.8m Horizon Lap Pool (East side x = 15.47, z = 2) + Shaded Teak Cabana
+    // 20.8m Horizon Lap Pool (East side x = 15.47, z = 2) with Real-Time Planar Reflection + Shaded Teak Cabana
     this.addBox(this.siteGroup, 15.47, 0.12, 2.0, 4.9, 0.14, 21.8, this.mats.slab, { addWire: true });
-    this.addBox(this.siteGroup, 15.47, 0.25, 2.0, 3.9, 0.05, 20.8, this.mats.water, { castShadow: false });
-    // Poolside loungers
+    const poolReflector = new Reflector(new THREE.PlaneGeometry(3.86, 20.72), {
+      color: 0x3b829c,
+      textureWidth: 512,
+      textureHeight: 512,
+      clipBias: 0.003,
+      multisample: 0,
+    });
+    poolReflector.rotation.x = -Math.PI / 2;
+    poolReflector.position.set(15.47, 0.275, 2.0);
+    poolReflector.visible = false;
+    this.siteGroup.add(poolReflector);
+    this.reflectors.push(poolReflector);
+    this.addBox(this.siteGroup, 15.47, 0.262, 2.0, 3.9, 0.025, 20.8, this.mats.water, { castShadow: false });
+    // Poolside upholstered loungers + subtle underwater pool LED trim
+    this.addBox(this.siteGroup, 13.56, 0.22, 2.0, 0.06, 0.06, 20.6, this.mats.warmGlow, { castShadow: false });
     for (const lz of [-4.5, -1.5, 1.5, 5.5]) {
-      this.addBox(this.siteGroup, 13.2, 0.26, lz, 0.72, 0.24, 1.85, this.mats.slab);
+      this.addBox(this.siteGroup, 13.0, 0.22, lz, 0.78, 0.18, 1.92, this.mats.teak);
+      this.addRoundedBox(this.siteGroup, 13.0, 0.4, lz, 0.72, 0.09, 1.84, this.mats.fabricSand, 0.04);
+      this.addRoundedBox(this.siteGroup, 13.0, 0.49, lz - 0.68, 0.7, 0.14, 0.42, this.mats.slab, 0.05, {
+        rotX: 0.32,
+      });
     }
     // Poolside deck cabana pergola
     for (const pz of [-5.8, -1.2]) {
@@ -887,68 +1426,89 @@ export class AranyaWebGLScene {
     // Ground floor arrival podium (y = 0.2 .. 4.2m)
     this.addBox(this.siteGroup, 0, 0.2, 0, 25, 0.48, 21, this.mats.stone, { addWire: true });
     this.addBox(this.siteGroup, 0, 0.68, 0, 21, 3.52, 15.9, this.mats.slate);
-    for (const s of [-1, 1]) {
-      this.addBox(this.siteGroup, 0, 3.31, s * 10.5, 8.8, 0.32, 4.4, this.mats.stone);
-      for (let j = -3; j <= 3; j++) {
-        this.addBox(this.siteGroup, j * 3.8, 0.68, s * 9.42, 0.62, 3.52, 0.63, this.mats.stone);
+      // Podium colonnade & instanced timber vertical louvers
+      const podiumLouverPositions: { x: number; yBase: number; z: number }[] = [];
+      for (const s of [-1, 1]) {
+        this.addBox(this.siteGroup, 0, 3.31, s * 10.5, 8.8, 0.32, 4.4, this.mats.stone);
+        for (let j = -3; j <= 3; j++) {
+          this.addBox(this.siteGroup, j * 3.8, 0.68, s * 9.42, 0.62, 3.52, 0.63, this.mats.stone);
+        }
+        for (let j = -2; j <= 2; j++) {
+          this.addBox(this.siteGroup, s * 11.37, 0.68, j * 3.5, 0.58, 3.52, 0.58, this.mats.stone);
+        }
+        for (let j = -9; j <= 9; j += 2) {
+          podiumLouverPositions.push({ x: j, yBase: 0.68, z: s * 8.03 });
+        }
       }
-      for (let j = -2; j <= 2; j++) {
-        this.addBox(this.siteGroup, s * 11.37, 0.68, j * 3.5, 0.58, 3.52, 0.58, this.mats.stone);
-      }
-      for (let j = -9; j <= 9; j += 2) {
-        this.addBox(this.siteGroup, j, 0.68, s * 8.03, 0.1, 3.52, 0.16, this.mats.woodLight);
-      }
-    }
+      this.addInstancedBoxes(this.siteGroup, podiumLouverPositions, 0.1, 3.52, 0.16, this.mats.woodLight);
   }
 
   private buildTowerFloors() {
-    for (let i = 1; i <= 12; i++) {
+    for (let i = 1; i <= PROPERTY.floors; i++) {
       const fg = new THREE.Group();
       const y = FLOOR_BASE_Y + (i - 1) * FLOOR_HEIGHT;
       fg.position.y = y;
       fg.userData.floor = i;
 
-      // Floor slab
-      const slabMesh = this.addBox(fg, 0, 0, 0, 24.5, 0.29, 20.5, this.mats.slab, {
+      // Floor slab + sleek recessed dark architectural reveal edge trim
+      const slabMesh = this.addBox(fg, 0, 0, 0, 24.5, 0.24, 20.5, this.mats.slab, {
         userData: { floor: i },
         addWire: true,
       });
+      this.addBox(fg, 0, 0.24, 0, 24.36, 0.05, 20.36, this.mats.slate, {
+        castShadow: false,
+        userData: { floor: i },
+      });
       this.interactiveTowerMeshes.push(slabMesh);
 
-      // Core dark glass volume
-      const coreMesh = this.addBox(fg, 0, 0.29, 0, 23.98, 2.86, 16.98, this.mats.slate, {
+      // Core dark glass volume + warm inhabited apartment glow hints behind curtain glazing
+      const coreMesh = this.addBox(fg, 0, 0.29, 0, 23.98, 2.86, 16.68, this.mats.slate, {
         userData: { floor: i },
         addWire: true,
       });
       this.interactiveTowerMeshes.push(coreMesh);
 
+      const mullionInst: { x: number; yBase: number; z: number }[] = [];
+      const louverInst: { x: number; yBase: number; z: number }[] = [];
+      const stanchionInst: { x: number; yBase: number; z: number }[] = [];
+      const transomInst: { x: number; yBase: number; z: number }[] = [];
+
       for (const s of [-1, 1]) {
-        // Long glass facade band (optimized grouped glass panels)
+        // Long glass facade band + subtle warm inhabited ceiling-glow strips visible through glass
         this.addBox(fg, 0, 0.34, s * 8.53, 23.2, 2.48, 0.08, this.mats.glass, {
           castShadow: false,
           userData: { floor: i },
         });
-        // Mullions & vertical travertine fins
-        for (let j = -7; j <= 7; j += 2) {
-          this.addBox(fg, j * 1.48, 0.31, s * 8.57, 0.18, 2.82, 0.1, this.mats.stone, {
-            castShadow: false,
-            userData: { floor: i },
-          });
+        for (const u of [-1, 1]) {
+          // Warm interior soffit reveal behind alternating corner apartments
+          if ((i + (u > 0 ? 1 : 0)) % 2 === 0) {
+            this.addBox(fg, u * 6.5, 2.48, s * 8.46, 8.2, 0.14, 0.06, this.mats.facadeGlow, {
+              castShadow: false,
+            });
+          }
         }
-        // Corner glass balconies
+        transomInst.push({ x: 0, yBase: 1.56, z: s * 8.55 });
+        // Instanced vertical travertine mullions
+        for (let j = -7; j <= 7; j += 2) {
+          mullionInst.push({ x: j * 1.48, yBase: 0.31, z: s * 8.57 });
+        }
+        // Corner glass balconies + brushed metal rail + instanced glass stanchions
         for (const u of [-1, 1]) {
           this.addBox(fg, u * 6.48, 0.32, s * 9.94, 10.68, 0.86, 0.1, this.mats.glass, {
             castShadow: false,
             userData: { floor: i },
           });
-          this.addBox(fg, u * 6.48, 1.17, s * 9.94, 10.72, 0.07, 0.13, this.mats.slate, {
+          this.addBox(fg, u * 6.48, 1.17, s * 9.94, 10.74, 0.055, 0.11, this.mats.chrome, {
             userData: { floor: i },
           });
+          for (let px = 1.6; px <= 11.4; px += 1.95) {
+            stanchionInst.push({ x: u * px, yBase: 0.29, z: s * 9.94 });
+          }
           this.addBox(fg, u * 11.91, 0.32, s * 9.22, 0.1, 0.86, 1.56, this.mats.glass, {
             castShadow: false,
             userData: { floor: i },
           });
-          this.addBox(fg, u * 11.91, 1.17, s * 9.22, 0.13, 0.07, 1.58, this.mats.slate, {
+          this.addBox(fg, u * 11.91, 1.17, s * 9.22, 0.11, 0.055, 1.58, this.mats.chrome, {
             userData: { floor: i },
           });
           this.addBox(fg, u * 8.62, 0.29, s * 9.17, 0.36, 2.86, 2.02, this.mats.stone, {
@@ -957,20 +1517,23 @@ export class AranyaWebGLScene {
           this.addBox(fg, u * 1.32, 0.29, s * 9.16, 0.24, 2.86, 2.04, this.mats.slab, {
             userData: { floor: i },
           });
-          // Balcony planter
+          // Architectural balcony soffit LED strip + planter
+          if (i % 2 === 0) {
+            this.addBox(fg, u * 6.5, 0.28, s * 9.56, 4.2, 0.03, 0.05, this.mats.facadeGlow, {
+              castShadow: false,
+            });
+          }
           const px = u * (i % 3 === 0 ? 9.95 : 3.04);
           this.addBox(fg, px, 0.3, s * 9.7, 2.4, 0.56, 0.65, this.mats.stone, { castShadow: false });
           this.addBox(fg, px, 0.86, s * 9.7, 2.1, 0.38, 0.45, this.mats.grass, { castShadow: false });
         }
-        // Central Burma teak vertical louver spine
+        // Central Burma teak vertical louver spine (instanced fins)
         this.addBox(fg, 0, 0.28, s * 9.21, 2.38, 2.88, 1.45, this.mats.teak, {
           userData: { floor: i },
           addWire: true,
         });
         for (let k = -4; k <= 4; k += 2) {
-          this.addBox(fg, k * 0.25, 0.29, s * 10.06, 0.11, 2.86, 0.24, this.mats.woodLight, {
-            castShadow: false,
-          });
+          louverInst.push({ x: k * 0.25, yBase: 0.29, z: s * 10.06 });
         }
         // East/West side walls & louver spines
         this.addBox(fg, s * 12.02, 0.52, 0, 0.08, 2.24, 15.8, this.mats.glass, { castShadow: false });
@@ -981,25 +1544,54 @@ export class AranyaWebGLScene {
         this.addBox(fg, s * 12.08, 0.29, 0, 0.29, 2.86, 2.96, this.mats.teak);
       }
 
+      this.addInstancedBoxes(fg, mullionInst, 0.18, 2.82, 0.1, this.mats.stone, {
+        castShadow: true,
+        floorUserData: i,
+      });
+      this.addInstancedBoxes(fg, louverInst, 0.11, 2.86, 0.24, this.mats.woodLight, {
+        castShadow: true,
+        floorUserData: i,
+      });
+      this.addInstancedBoxes(fg, stanchionInst, 0.04, 0.88, 0.04, this.mats.chrome, {
+        castShadow: false,
+        floorUserData: i,
+      });
+      this.addInstancedBoxes(fg, transomInst, 23.2, 0.06, 0.09, this.mats.slate, {
+        castShadow: false,
+        floorUserData: i,
+      });
+
       this.towerFloors.push(fg);
       this.scene.add(fg);
     }
   }
 
   private buildRooftopPergola() {
-    const y = FLOOR_BASE_Y + 12 * FLOOR_HEIGHT;
+    const y = FLOOR_BASE_Y + PROPERTY.floors * FLOOR_HEIGHT;
     this.roofGroup.position.y = y;
 
-    this.addBox(this.roofGroup, 0, 0, 0, 24.7, 0.47, 20.7, this.mats.slab, { addWire: true });
-    const deckY = 0.47;
+    this.addBox(this.roofGroup, 0, 0, 0, 24.7, 0.42, 20.7, this.mats.slab, { addWire: true });
+    this.addBox(this.roofGroup, 0, 0.42, 0, 24.55, 0.06, 20.55, this.mats.slate, { castShadow: false });
+    const deckY = 0.48;
     this.addBox(this.roofGroup, 0, deckY, 0, 23.4, 0.05, 19.4, this.mats.balconyTile, { castShadow: false });
+    // Sky-lounge central timber deck + glass pavilion + crown light halo
     this.addBox(this.roofGroup, 0, deckY, 0, 5.44, 2.65, 8.24, this.mats.stone, { addWire: true });
-    this.addBox(this.roofGroup, 0, deckY + 2.65, 0, 5.78, 0.28, 8.5, this.mats.slab, { addWire: true });
+    this.addBox(this.roofGroup, 0, deckY + 0.3, 0, 5.52, 1.85, 7.6, this.mats.glass, { castShadow: false });
+    this.addBox(this.roofGroup, 0, deckY + 2.65, 0, 5.84, 0.28, 8.6, this.mats.slab, { addWire: true });
+    this.addBox(this.roofGroup, 0, deckY + 2.58, 0, 5.6, 0.06, 8.3, this.mats.facadeGlow, { castShadow: false });
 
+    const rafterInst: { x: number; yBase: number; z: number }[] = [];
     for (const s of [-1, 1]) {
       this.addBox(this.roofGroup, 0, deckY, 9.96 * s, 24.45, 0.74, 0.25, this.mats.slab);
+      this.addBox(this.roofGroup, 0, deckY + 0.74, 9.96 * s, 24.48, 0.06, 0.29, this.mats.chrome, { castShadow: false });
       this.addBox(this.roofGroup, 12 * s, deckY, 0, 0.25, 0.74, 20, this.mats.slab);
+      this.addBox(this.roofGroup, 12 * s, deckY + 0.74, 0, 0.29, 0.06, 20.04, this.mats.chrome, { castShadow: false });
       this.addBox(this.roofGroup, 0, deckY, s * 9.22, 22.0, 0.55, 0.95, this.mats.grass);
+      // Rooftop warm deck floor under pergolas + sunbeds
+      this.addBox(this.roofGroup, 7.4 * s, deckY + 0.04, 0, 5.6, 0.06, 11.4, this.mats.teak, { castShadow: false });
+      for (const lz of [-3.2, 0, 3.2]) {
+        this.addRoundedBox(this.roofGroup, 7.4 * s, deckY + 0.1, lz, 1.85, 0.16, 0.76, this.mats.fabricSand, 0.05);
+      }
       for (const u of [-1, 1]) {
         for (const k of [-1, 1]) {
           this.addBox(this.roofGroup, 7.4 * s + u * 2.85, deckY, k * 5.86, 0.23, 2.65, 0.23, this.mats.teak);
@@ -1007,8 +1599,45 @@ export class AranyaWebGLScene {
         this.addBox(this.roofGroup, 7.4 * s + u * 2.85, deckY + 2.58, 0, 0.25, 0.23, 12.3, this.mats.teak);
       }
       for (let j = 0; j < 19; j++) {
-        this.addBox(this.roofGroup, 7.4 * s, deckY + 2.79, -5.6 + j * 0.62, 6.4, 0.2, 0.26, this.mats.woodLight);
+        rafterInst.push({ x: 7.4 * s, yBase: deckY + 2.79, z: -5.6 + j * 0.62 });
       }
+    }
+    this.addInstancedBoxes(this.roofGroup, rafterInst, 6.4, 0.2, 0.26, this.mats.woodLight);
+  }
+
+  private batchOpaqueMeshes(group: THREE.Group, keep: THREE.Object3D[] = []) {
+    const batches = new Map<string, THREE.Mesh[]>();
+    const excluded = new Set(keep);
+    group.updateMatrixWorld(true);
+    const toLocal = group.matrixWorld.clone().invert();
+    group.traverse((obj) => {
+      if (!(obj instanceof THREE.Mesh) || obj instanceof THREE.InstancedMesh || obj.children.length ||
+          excluded.has(obj) || obj.userData.sharedAsset || Object.keys(obj.userData).length ||
+          Array.isArray(obj.material) || obj.material.transparent || obj.material instanceof THREE.ShaderMaterial) return;
+      const format = Object.keys(obj.geometry.attributes).sort().join(",");
+      const key = [obj.material.id, obj.castShadow, obj.receiveShadow, !!obj.geometry.index, format].join("/");
+      const list = batches.get(key) ?? [];
+      list.push(obj);
+      batches.set(key, list);
+    });
+
+    for (const meshes of batches.values()) {
+      if (meshes.length < 3) continue;
+      const local = new THREE.Matrix4();
+      const geometries = meshes.map((mesh) => mesh.geometry.clone().applyMatrix4(local.multiplyMatrices(toLocal, mesh.matrixWorld)));
+      const combined = mergeGeometries(geometries);
+      geometries.forEach((geometry) => geometry.dispose());
+      if (!combined) continue;
+
+      const source = meshes[0];
+      const mesh = new THREE.Mesh(combined, source.material);
+      mesh.castShadow = source.castShadow;
+      mesh.receiveShadow = source.receiveShadow;
+      group.add(mesh);
+      meshes.forEach((original) => {
+        original.removeFromParent();
+        original.geometry.dispose();
+      });
     }
   }
 
@@ -1016,6 +1645,7 @@ export class AranyaWebGLScene {
     const sharedMats = new Set<THREE.Material>(Object.values(this.mats));
     group.traverse((obj) => {
       if (obj.userData.sharedAsset) return;
+      if (obj instanceof THREE.InstancedMesh) obj.dispose();
       if (obj instanceof THREE.Mesh || obj instanceof THREE.LineSegments) {
         obj.geometry?.dispose();
         if (Array.isArray(obj.material)) {
@@ -1187,14 +1817,34 @@ export class AranyaWebGLScene {
     B(4.58, 1.78, 0.68, 1.82, 0.88, 0.06, this.mats.marble); // marble peninsula counter
     B(2.65, 0.52, 0.91, 0.52, 0.94, 0.03, this.mats.slate); // induction hob
     if (fullHeight) {
-      B(3.29, 0.42, 3.2, 0.44, 1.55, 0.75, this.mats.teak); // upper wall cabinets
+      for (let index = 0; index < 5; index++) {
+        B(2.02 + index * 0.635, 0.42, 0.621, 0.44, 1.55, 0.75, this.mats.teak);
+        B(2.02 + index * 0.635, 0.646, 0.20, 0.035, 1.60, 0.025, this.mats.chrome, { castShadow: false });
+        B(2.02 + index * 0.635, 0.846, 0.20, 0.035, 0.73, 0.025, this.mats.chrome, { castShadow: false });
+      }
       B(3.29, 0.44, 3.0, 0.05, 1.52, 0.03, this.mats.warmGlow, { castShadow: false }); // under-cabinet LED glow
     }
 
-    // Common bath vanity
-    B(6.54, 2.14, 2.86, 3.9, 0.06, 0.02, this.mats.balconyTile, { castShadow: false });
-    B(6.54, 0.72, 2.52, 0.96, 0.08, 0.44, this.mats.marble);
-    B(5.62, 2.06, 0.75, 0.96, 0.08, 0.68, this.mats.slab);
+    for (const [from, to] of bathroomWallSegments(unit)) W((from + to) / 2, 2.66, to - from, 0.15);
+
+    // Guest bathroom fixtures
+    B(6.54, 1.43, 2.86, 2.46, 0.06, 0.02, this.mats.balconyTile, { castShadow: false });
+    B(6.54, 0.65, 2.52, 0.75, 0.24, 0.60, this.mats.teak);
+    B(6.54, 0.65, 2.59, 0.81, 0.84, 0.06, this.mats.marble);
+    const basin = new THREE.Mesh(new THREE.TorusGeometry(0.22, 0.044, 12, 30), this.mats.slab);
+    basin.rotation.x = -Math.PI / 2;
+    basin.position.set(6.35 * sx, 0.97, 0.70 * sz);
+    basin.scale.y = 0.71;
+    parent.add(basin);
+    B(6.35, 0.40, 0.045, 0.045, 0.90, 0.25, this.mats.chrome);
+    B(6.35, 0.49, 0.045, 0.20, 1.12, 0.045, this.mats.chrome);
+    this.addRoundedBox(parent, 5.57 * sx, 0.08, 1.82 * sz, 0.49, 0.45, 0.64, this.mats.slab, 0.1);
+    const wcSeat = new THREE.Mesh(new THREE.TorusGeometry(0.18, 0.055, 10, 24), this.mats.slab);
+    wcSeat.rotation.x = -Math.PI / 2;
+    wcSeat.position.set(5.57 * sx, 0.54, 1.84 * sz);
+    wcSeat.scale.y = 1.28;
+    parent.add(wcSeat);
+    B(7.5, 1.42, 0.77, 0.86, 0.075, 0.045, this.mats.stone);
 
     // Dining Table & Real CC0 Sculpted Dining Chairs (with procedural fallback)
     this.addContactShadow(parent, 3.4 * sx, 0.065, 2.82 * sz, 2.0, 1.6);
@@ -1253,8 +1903,8 @@ export class AranyaWebGLScene {
       }
     }
 
-    // Real CC0 sculpted throw pillows along the sofa backrest
-    if (styledInterior) {
+    // The imported sofa already has cushions. Dress the local fallback separately.
+    if (styledInterior && !placedSofa) {
       for (const [pzOff, yawJitter, scaleW] of [
         [-0.86, 0.24, 0.46],
         [0.08, -0.14, 0.44],
@@ -1273,17 +1923,20 @@ export class AranyaWebGLScene {
       }
     }
 
-    // Modern square oak & black-frame coffee table (or round fallback) + art books
-    const placedModernCoffee = this.placeGltfAsset(
-      "modernCoffeeTable",
-      parent,
-      4.6 * sx,
-      0.09,
-      6.48 * sz,
-      0,
-      1.18,
-      "x"
-    );
+    // Modern coffee table variant differentiated by wing orientation (1 & 3 smoked oak square vs 2 & 4 sculpted round stone)
+    const useRoundCoffee = unit === 2 || unit === 4;
+    const placedModernCoffee = useRoundCoffee
+      ? false
+      : this.placeGltfAsset(
+          "modernCoffeeTable",
+          parent,
+          4.6 * sx,
+          0.09,
+          6.48 * sz,
+          0,
+          1.18,
+          "x"
+        );
     if (!placedModernCoffee) {
       const placedCoffee = this.placeGltfAsset(
         "coffeeTable",
@@ -1405,9 +2058,22 @@ export class AranyaWebGLScene {
         });
       }
 
-      // Floating walnut wall shelf above TV + decorative vases (placed cleanly on wall in Walk Inside)
+      // Tall built-in oak bookshelf alcove & architectural hearth ember strip (Image 3 warmth)
       if (fullHeight) {
-        B(7.8, 6.65, 0.24, 1.48, 2.02, 0.06, this.mats.teak);
+        this.placeGltfAsset("shelf", parent, 7.72 * sx, 0.07, 4.92 * sz, Math.atan2(-sx, 0), 1.98, "y");
+        B(7.72, 6.65, 0.06, 1.38, 0.72, 0.05, this.mats.facadeGlow, { castShadow: false });
+        if (this.activeFloor >= 9) {
+          // Sky Deck tier: timber pergola slats shading wrap-around sky deck balcony
+          for (let px = 2.6; px <= 11.2; px += 0.75) {
+            B(px, 9.25, 0.08, 1.48, CLEAR_WALL_H - 0.1, 0.08, this.mats.teak, { castShadow: false });
+          }
+        }
+      }
+
+      // Built-in oak bookshelf & art books in Walkthrough
+      const glowHeight = fullHeight ? 2.02 : 1.05;
+      if (fullHeight) {
+        B(7.8, 6.65, 0.24, 1.48, glowHeight, 0.06, this.mats.teak);
         const shelfPotA = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.07, 0.14, 14), this.mats.slab);
         shelfPotA.position.set(7.8 * sx, 2.15, 6.18 * sz);
         parent.add(shelfPotA);
@@ -1493,10 +2159,10 @@ export class AranyaWebGLScene {
         B(3.96, szOff, 0.32, 0.32, 0.06, 0.62, this.mats.teak);
       }
       // Common bath glass shower screen, rain showerhead & backlit vanity mirror
-      B(6.18, 1.85, 0.04, 1.28, 0.08, 2.15, this.mats.glass, { castShadow: false });
-      B(5.32, 2.05, 0.24, 0.24, 2.15, 0.04, this.mats.chrome);
-      B(6.54, 0.25, 1.56, 0.04, 1.09, 0.98, this.mats.warmGlow, { castShadow: false });
-      B(6.54, 0.28, 1.46, 0.02, 1.13, 0.88, this.mats.mirror, { castShadow: false });
+      B(7.14, 1.42, 0.04, 0.92, 0.08, 2.15, this.mats.glass, { castShadow: false });
+      B(7.54, 1.38, 0.24, 0.24, 2.15, 0.04, this.mats.chrome);
+      B(6.34, 0.25, 1.56, 0.04, 1.09, 0.98, this.mats.warmGlow, { castShadow: false });
+      B(6.34, 0.28, 1.46, 0.02, 1.13, 0.88, this.mats.mirror, { castShadow: false });
 
       // Architectural coffered ceiling slab + warm cove recess over Living Lounge
       B(6.75, 4.28, 10.6, 8.6, CLEAR_WALL_H + 0.04, 0.14, this.mats.ceiling, {
@@ -1515,6 +2181,7 @@ export class AranyaWebGLScene {
         [9.8, 6.3, 1.1],
         [9.8, 2.2, 1.0],
         [3.4, 2.1, 1.05],
+        [6.58, 1.35, 1.05],
       ]) {
         const [wx, wz] = canonicalToWorld(lx, lz, unit);
         const pt = new THREE.PointLight("#fff2de", intensity, 11.5, 1.5);
@@ -1541,7 +2208,7 @@ export class AranyaWebGLScene {
         const outerRing = new THREE.Mesh(
           new THREE.RingGeometry(0.26, 0.34, 32),
           new THREE.MeshBasicMaterial({
-            color: "#2563eb",
+            color: "#95693f",
             side: THREE.DoubleSide,
             transparent: true,
             opacity: 0.78,
@@ -1553,7 +2220,7 @@ export class AranyaWebGLScene {
         const innerDisc = new THREE.Mesh(
           new THREE.CircleGeometry(0.18, 24),
           new THREE.MeshBasicMaterial({
-            color: "#38bdf8",
+            color: "#c59159",
             side: THREE.DoubleSide,
             transparent: true,
             opacity: 0.32,
@@ -1609,7 +2276,10 @@ export class AranyaWebGLScene {
       this.populateSuite(this.interiorWalkGroup, this.activeUnit, true, true, true);
     }
 
+    if (this.mode === 1 || this.mode === 2) this.batchOpaqueMeshes(this.floorPlateGroup, this.interactiveUnitMeshes);
+    if (this.mode === 3) this.batchOpaqueMeshes(this.interiorWalkGroup);
     this.syncVisibility();
+    this.renderer.shadowMap.needsUpdate = true;
   }
 
   private syncVisibility() {
@@ -1630,73 +2300,109 @@ export class AranyaWebGLScene {
 
     // Highlight active/hovered floor ring in Full Block mode
     if (isFullBlock) {
+      const hovering = this.hoverFloor > 0;
       const targetFloor = this.hoverFloor || this.activeFloor;
-      this.floorHighlightMesh.visible = true;
+      this.floorHighlightMesh.visible = hovering;
       this.floorHighlightMesh.position.y =
         FLOOR_BASE_Y + (targetFloor - 1) * FLOOR_HEIGHT + 0.16;
+      const fillMat = this.floorHighlightMesh.material;
+      if (fillMat instanceof THREE.MeshBasicMaterial) {
+        fillMat.opacity = hovering ? 0.24 : 0.06;
+      }
+      const wireChild = this.floorHighlightMesh.children[0];
+      if (wireChild instanceof THREE.LineSegments && wireChild.material instanceof THREE.LineBasicMaterial) {
+        wireChild.material.opacity = hovering ? 0.92 : 0.28;
+      }
     } else {
       this.floorHighlightMesh.visible = false;
     }
   }
 
   public setSunPreset(preset: SolarPresetKey) {
-    const p = SUN_PRESETS[preset];
-    const radius = 64;
-    const x = -Math.sin(p.a) * Math.cos(p.e) * radius;
-    const y = Math.max(14, Math.sin(p.e) * radius);
-    const z = Math.cos(p.a) * Math.cos(p.e) * radius;
-    this.sunLight.position.set(x, y, z);
+    this.sunPreset = preset;
+    this.loadEnvironment(preset);
+    this.syncLighting();
+  }
 
-    const tint = new THREE.Color(p.tint[0], p.tint[1], p.tint[2]);
-    this.sunLight.color.copy(tint);
-    this.sunLight.intensity = preset === "dusk" ? 1.05 : preset === "golden" ? 1.65 : 1.85;
-    this.hemiLight.intensity = preset === "dusk" ? 0.72 : 0.94;
+  private syncLighting() {
+    const key = this.sunPreset;
+    const p = SUN_PRESETS[key];
+    const light = LIGHTING[key];
+    const indoor = this.mode >= 2;
+    const altitude = key === "golden" ? 0.175 : key === "dusk" ? 0.42 : p.e;
+    const azimuth = key === "golden" ? 0.92 : p.a;
+    const offset = new THREE.Vector3(
+      Math.sin(azimuth) * Math.cos(altitude),
+      Math.sin(altitude),
+      Math.cos(azimuth) * Math.cos(altitude)
+    );
+    this.sunLight.position.copy(this.sunLight.target.position).addScaledVector(offset, 72);
+    this.sunLight.color.set(light.sun);
+    this.sunLight.intensity = light.sunPower;
+    this.hemiLight.color.set(key === "dusk" ? "#8ca2d8" : key === "golden" ? "#f4c9a4" : "#e0ebf7");
+    this.hemiLight.groundColor.set(indoor ? "#d6be9b" : key === "golden" ? "#6d5742" : "#757863");
+    this.hemiLight.intensity = light.skyPower + (indoor ? 0.24 : 0);
+    this.fillLight.intensity = indoor ? 0.22 : key === "dusk" ? 0.1 : 0.16;
+    this.bounceLight.intensity = indoor ? 0.2 : key === "golden" ? 0.15 : 0.1;
+    this.renderer.toneMappingExposure = light.exposure;
 
-    const bgHex =
-      preset === "dusk"
-        ? "#e3eaf7"
-        : preset === "golden"
-        ? "#fbf4ea"
-        : preset === "morning"
-        ? "#f6f8fd"
-        : "#f3f6fc";
-    this.scene.background = new THREE.Color(bgHex);
+    const outdoorHdr = this.environments.get(key);
+    const activeEnv = (indoor ? this.environments.get("interior") : outdoorHdr) ?? outdoorHdr ?? this.envRT.texture;
+    this.scene.environment = activeEnv;
+    this.scene.environmentIntensity = indoor ? (key === "dusk" ? 0.36 : 0.56) : light.envPower;
+
+    // Show photographic HDRI sky clouds directly as background (e.g. Image 2 sunset HDRI) once loaded
+    if (outdoorHdr && this.renderMode !== "blueprint") {
+      this.scene.background = outdoorHdr;
+      this.scene.backgroundBlurriness = indoor ? 0.04 : 0;
+      this.scene.backgroundIntensity = key === "dusk" ? 0.92 : key === "golden" ? 1.05 : 0.96;
+      this.skyDome.visible = false;
+    } else {
+      this.scene.background = new THREE.Color(light.horizon);
+      this.skyDome.visible = true;
+    }
+
     if (this.scene.fog instanceof THREE.Fog) {
-      this.scene.fog.color.set(bgHex);
+      this.scene.fog.color.set(light.horizon);
+      this.scene.fog.near = indoor ? 120 : 108;
+      this.scene.fog.far = 310;
     }
-    const skyMat = this.skyDome.material;
-    if (skyMat instanceof THREE.MeshBasicMaterial) {
-      skyMat.map = this.textures.skyTextures[preset];
-      skyMat.needsUpdate = true;
-    }
-
-    // Boost warm indoor lights at Dusk / Golden hour
-    const indoorBoost = preset === "dusk" ? 1.7 : preset === "golden" ? 1.35 : 0.9;
-    this.interiorLights.forEach((l) => {
-      l.intensity = indoorBoost;
+    this.skyUniforms.uSunDir.value.copy(offset);
+    this.skyUniforms.uSkyTop.value.set(light.sky);
+    this.skyUniforms.uSkyMid.value.set(light.sky).lerp(new THREE.Color(light.horizon), 0.61);
+    this.skyUniforms.uHorizon.value.set(light.horizon);
+    this.skyUniforms.uCloudTint.value.set(key === "dusk" ? "#40475a" : key === "golden" ? "#f2c29d" : "#f1eee4");
+    this.skyUniforms.uSunColor.value.set(light.sun).multiplyScalar(key === "dusk" ? 0.08 : 0.68);
+    this.mats.facadeGlow.emissiveIntensity = light.facade;
+    this.mats.warmGlow.emissiveIntensity = key === "dusk" ? 2.6 : key === "golden" ? 2.3 : 0.72;
+    this.interiorLights.forEach((lamp) => {
+      lamp.intensity = light.fixtures;
     });
+    this.renderer.shadowMap.needsUpdate = true;
   }
 
   public setInteriorTheme(theme: InteriorTheme) {
     this.interiorTheme = theme;
     if (theme === "oak-sage") {
       this.mats.oakFloor.map = this.textures.oakColor;
-      this.mats.oakFloor.bumpMap = this.textures.oakBump;
-      this.mats.oakFloor.roughness = 0.36;
+      this.mats.oakFloor.normalMap = this.textures.oakNormal;
+      this.mats.oakFloor.normalScale.set(0.62, 0.62);
+      this.mats.oakFloor.roughness = 0.34;
       this.mats.interiorWall.color.set(this.renderMode === "blueprint" ? "#f4f8ff" : "#ece3d4");
       this.mats.teak.color.set("#ffffff");
       this.mats.fabricSage.color.set("#6b887a");
     } else if (theme === "marble-charcoal") {
       this.mats.oakFloor.map = this.textures.marbleColor;
-      this.mats.oakFloor.bumpMap = null;
-      this.mats.oakFloor.roughness = 0.16;
+      this.mats.oakFloor.normalMap = null;
+      this.mats.oakFloor.roughness = 0.14;
       this.mats.interiorWall.color.set(this.renderMode === "blueprint" ? "#f4f8ff" : "#f1f4f8");
       this.mats.teak.color.set("#4a4542");
       this.mats.fabricSage.color.set("#4f5d6b");
     } else {
       this.mats.oakFloor.map = this.textures.travertineColor;
-      this.mats.oakFloor.bumpMap = this.textures.travertineBump;
-      this.mats.oakFloor.roughness = 0.62;
+      this.mats.oakFloor.normalMap = this.textures.travertineNormal;
+      this.mats.oakFloor.normalScale.set(0.55, 0.55);
+      this.mats.oakFloor.roughness = 0.6;
       this.mats.interiorWall.color.set(this.renderMode === "blueprint" ? "#f4f8ff" : "#efe8da");
       this.mats.teak.color.set("#cf9668");
       this.mats.fabricSage.color.set("#5d7d95");
@@ -1724,36 +2430,38 @@ export class AranyaWebGLScene {
 
   public focusBlockAngle(angle: BlockCameraAngle) {
     if (this.mode !== 0) return;
-    const mobile = typeof window !== "undefined" && window.innerWidth < 1024;
+    const narrow = this.camera.aspect < 1.15;
     const presets: Record<
       BlockCameraAngle,
       { az: number; el: number; dist: number; target: THREE.Vector3 }
     > = {
       aerial: {
-        az: 0.56,
-        el: 0.34,
-        dist: mobile ? 58 : 48,
-        target: new THREE.Vector3(0, 19.0, 0),
+        az: 0.62,
+        el: 0.165,
+        dist: this.overviewDistance(),
+        target: new THREE.Vector3(0, 18.8, 0),
       },
       podium: {
         az: 0.28,
         el: 0.16,
-        dist: mobile ? 38 : 30,
+        dist: narrow ? 40 : 31,
         target: new THREE.Vector3(0, 3.2, 10.5),
       },
       pool: {
         az: 1.48,
         el: 0.28,
-        dist: mobile ? 34 : 26,
+        dist: narrow ? 38 : 28,
         target: new THREE.Vector3(14.5, 1.8, 2.0),
       },
       roof: {
         az: -0.62,
         el: 0.42,
-        dist: mobile ? 36 : 29,
-        target: new THREE.Vector3(0, FLOOR_BASE_Y + 12 * FLOOR_HEIGHT + 1.5, 0),
+        dist: narrow ? 37 : 30,
+        target: new THREE.Vector3(0, FLOOR_BASE_Y + PROPERTY.floors * FLOOR_HEIGHT + 1.5, 0),
       },
     };
+    this.poolAngle = angle === "pool";
+    this.syncReflection();
     const p = presets[angle];
     let toAz = p.az;
     const fromAz = this.orbit.azimuth;
@@ -1787,6 +2495,11 @@ export class AranyaWebGLScene {
     this.hoverFloor = floor;
     this.hoverUnit = unit;
     if (this.mode === 0) this.syncVisibility();
+    this.unitHighlightMesh.visible = this.mode === 1 && unit > 0;
+    if (this.unitHighlightMesh.visible) {
+      const [x, z] = SUITE_CENTERS[unit];
+      this.unitHighlightMesh.position.set(x, FLOOR_BASE_Y + (this.activeFloor - 1) * FLOOR_HEIGHT + 0.084, z);
+    }
   }
 
   public getState(): { mode: ExplorerMode; floor: number; unit: number } {
@@ -1799,16 +2512,26 @@ export class AranyaWebGLScene {
     unit = 1,
     options?: { immediate?: boolean; roomId?: string }
   ) {
+    this.clearInputs();
+    this.velFwd = 0;
+    this.velStr = 0;
+    this.poolAngle = false;
+    this.syncReflection();
+    if (mode >= 2) {
+      this.preloadGltfFurniture();
+      this.loadEnvironment("interior");
+    }
     const floorChanged = floor !== this.activeFloor;
     const unitChanged = unit !== this.activeUnit;
     const modeChanged = mode !== this.mode;
 
     this.mode = mode;
+    this.unitHighlightMesh.visible = false;
     this.activeFloor = floor;
     this.activeUnit = unit;
 
     if (mode === 3) {
-      this.camera.fov = 62;
+      this.camera.fov = this.camera.aspect < 1 ? 68 : 59;
       this.camera.updateProjectionMatrix();
     } else {
       this.camera.fov = 42;
@@ -1823,6 +2546,31 @@ export class AranyaWebGLScene {
 
     const floorY = FLOOR_BASE_Y + (floor - 1) * FLOOR_HEIGHT;
 
+    // Tighten Directional Shadow Map frustum around active suite for crisp interior sunlight shadows
+    const sunDirOffset = this.sunLight.position.clone().sub(this.sunLight.target.position);
+    if (mode >= 2) {
+      const [scx, scz] = SUITE_CENTERS[unit] ?? SUITE_CENTERS[1];
+      this.sunLight.target.position.set(scx, floorY + 0.5, scz);
+      const sd = 15;
+      this.sunLight.shadow.camera.left = -sd;
+      this.sunLight.shadow.camera.right = sd;
+      this.sunLight.shadow.camera.top = sd;
+      this.sunLight.shadow.camera.bottom = -sd;
+    } else {
+      this.sunLight.target.position.set(0, mode === 1 ? floorY : 16, 0);
+      const sd = 54;
+      this.sunLight.shadow.camera.left = -sd;
+      this.sunLight.shadow.camera.right = sd;
+      this.sunLight.shadow.camera.top = sd + 16;
+      this.sunLight.shadow.camera.bottom = -sd;
+    }
+    this.sunLight.position.copy(this.sunLight.target.position).add(sunDirOffset);
+    this.sunLight.target.updateMatrixWorld();
+    this.sunLight.shadow.camera.updateProjectionMatrix();
+    this.syncLighting();
+    if (this.n8aoPass) this.n8aoPass.configuration.aoRadius = mode >= 2 ? 0.65 : 1.2;
+
+
     if (mode === 3) {
       // Spawn inside selected room (defaults to Living Lounge facing window/balcony)
       const room =
@@ -1833,7 +2581,7 @@ export class AranyaWebGLScene {
       const lookWx = room.waypoint.lookLx * sx;
       const lookWz = room.waypoint.lookLz * sz;
       this.playerYaw = Math.atan2(-lookWx, -lookWz);
-      this.playerPitch = -0.05;
+      this.playerPitch = room.waypoint.pitch ?? -0.05;
       this.walkGlide = null;
       this.orbitTransition = null;
       this.updateWalkCamera(0);
@@ -1847,24 +2595,24 @@ export class AranyaWebGLScene {
     let destDist: number;
 
     if (mode === 0) {
-      destTarget = new THREE.Vector3(0, 19.0, 0);
-      destAz = 0.56;
-      destEl = 0.34;
-      destDist = typeof window !== "undefined" && window.innerWidth < 1024 ? 58 : 48;
+      destTarget = new THREE.Vector3(0, 18.8, 0);
+      destAz = 0.62;
+      destEl = 0.165;
+      destDist = this.overviewDistance();
     } else if (mode === 1) {
       destTarget = new THREE.Vector3(0, floorY + 0.5, 0);
       destAz = 0.25;
       destEl = 0.94;
-      destDist = typeof window !== "undefined" && window.innerWidth < 1024 ? 36 : 30;
+      destDist = this.camera.aspect < 1.15 ? 44 : 34;
     } else {
       const [cx, cz] = SUITE_CENTERS[unit] ?? SUITE_CENTERS[1];
       destTarget = new THREE.Vector3(cx, floorY + 0.65, cz);
       destAz = cx > 0 ? 0.56 : -0.56;
       destEl = 0.72;
-      destDist = typeof window !== "undefined" && window.innerWidth < 1024 ? 19.0 : 15.6;
+      destDist = this.camera.aspect < 1.15 ? 26 : 20;
     }
 
-    if (options?.immediate) {
+    if (options?.immediate || window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
       this.orbit = { azimuth: destAz, elevation: destEl, distance: destDist, target: destTarget };
       this.orbitTransition = null;
       this.updateOrbitCamera(0);
@@ -1935,17 +2683,33 @@ export class AranyaWebGLScene {
     while (targetYaw - curYaw > Math.PI) targetYaw -= Math.PI * 2;
     while (targetYaw - curYaw < -Math.PI) targetYaw += Math.PI * 2;
 
+    const route = routeThroughSuite([this.playerLx, this.playerLz], [room.waypoint.lx, room.waypoint.lz], this.activeUnit);
+    if (route.length === 0 || window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      this.playerLx = room.waypoint.lx;
+      this.playerLz = room.waypoint.lz;
+      this.playerYaw = toYaw;
+      this.playerPitch = room.waypoint.pitch ?? -0.05;
+      this.walkGlide = null;
+      this.updateWalkCamera(0);
+      this.emitTelemetry(true, 0);
+      return;
+    }
+    let distance = 0;
+    const points = route.map(([lx, lz], index) => {
+      if (index > 0) distance += Math.hypot(lx - route[index - 1][0], lz - route[index - 1][1]);
+      return { lx, lz, distance };
+    });
+
+    this.velFwd = this.velStr = 0;
     this.walkGlide = {
       startTime: performance.now(),
-      duration: 620,
-      fromLx: this.playerLx,
-      fromLz: this.playerLz,
+      duration: clamp(distance * 240, 480, 3400),
+      distance,
+      points,
       fromYaw: curYaw,
       fromPitch: this.playerPitch,
-      toLx: room.waypoint.lx,
-      toLz: room.waypoint.lz,
       toYaw: targetYaw,
-      toPitch: -0.05,
+      toPitch: room.waypoint.pitch ?? -0.05,
     };
   }
 
@@ -2028,6 +2792,10 @@ export class AranyaWebGLScene {
     return [sx * 11.4, y, sz * 10.1];
   }
 
+  private overviewDistance() {
+    return 66 * Math.max(1, 0.92 / this.camera.aspect);
+  }
+
   private updateOrbitCamera(dtSec: number) {
     if (this.orbitTransition) {
       const u = clamp(
@@ -2051,7 +2819,6 @@ export class AranyaWebGLScene {
     }
 
     const { azimuth, elevation, distance, target } = this.orbit;
-    const desktop = typeof window !== "undefined" && window.innerWidth >= 1024;
     const cx = target.x + Math.sin(azimuth) * Math.cos(elevation) * distance;
     const cy = target.y + Math.sin(elevation) * distance;
     const cz = target.z + Math.cos(azimuth) * Math.cos(elevation) * distance;
@@ -2059,19 +2826,10 @@ export class AranyaWebGLScene {
     this.camera.position.set(cx, cy, cz);
     this.camera.lookAt(target);
 
-    // Subtle left screen offset on desktop Mode 0 so floating headline stays crisp next to Tower A
-    if (desktop && this.mode === 0) {
-      const w = this.canvas.clientWidth || 1200;
-      const h = this.canvas.clientHeight || 800;
-      this.camera.setViewOffset(w, h, -w * 0.08, 0, w, h);
-    } else {
-      this.camera.clearViewOffset();
-    }
-
     this.onOrbitChange?.({
       azimuth: this.orbit.azimuth,
       elevation: this.orbit.elevation,
-      zoom: (this.mode === 0 ? 48 : this.mode === 1 ? 30 : 16.2) / this.orbit.distance,
+      zoom: (this.mode === 0 ? this.overviewDistance() : this.mode === 1 ? 34 : 20) / this.orbit.distance,
     });
   }
 
@@ -2082,8 +2840,14 @@ export class AranyaWebGLScene {
     if (this.walkGlide) {
       const u = clamp((performance.now() - this.walkGlide.startTime) / this.walkGlide.duration, 0, 1);
       const ease = u < 0.5 ? 2 * u * u : 1 - Math.pow(-2 * u + 2, 2) / 2;
-      this.playerLx = this.walkGlide.fromLx + (this.walkGlide.toLx - this.walkGlide.fromLx) * ease;
-      this.playerLz = this.walkGlide.fromLz + (this.walkGlide.toLz - this.walkGlide.fromLz) * ease;
+      const progress = this.walkGlide.distance * ease;
+      const points = this.walkGlide.points;
+      const segmentEnd = Math.max(1, points.findIndex((point) => point.distance >= progress));
+      const a = points[segmentEnd - 1];
+      const b = points[segmentEnd];
+      const ratio = (progress - a.distance) / Math.max(0.0001, b.distance - a.distance);
+      this.playerLx = a.lx + (b.lx - a.lx) * ratio;
+      this.playerLz = a.lz + (b.lz - a.lz) * ratio;
       this.playerYaw = normalizeAngle(
         this.walkGlide.fromYaw + (this.walkGlide.toYaw - this.walkGlide.fromYaw) * ease
       );
@@ -2126,7 +2890,7 @@ export class AranyaWebGLScene {
 
         const [curWx, curWz] = canonicalToWorld(this.playerLx, this.playerLz, this.activeUnit);
         const [candLx, candLz] = worldToCanonical(curWx + worldDx, curWz + worldDz, this.activeUnit);
-        const [resolvedLx, resolvedLz] = resolveSuiteCollision(candLx, candLz);
+        const [resolvedLx, resolvedLz] = resolveSuiteCollision(candLx, candLz, 0.28, this.activeUnit);
 
         this.playerLx = resolvedLx;
         this.playerLz = resolvedLz;
@@ -2140,7 +2904,7 @@ export class AranyaWebGLScene {
     const reduced =
       typeof window !== "undefined" &&
       window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const bob = !reduced && moveSpeed > 0.1 ? Math.sin(this.walkBobPhase) * 0.022 : 0;
+    const bob = !reduced && moveSpeed > 0.1 ? Math.sin(this.walkBobPhase) * 0.009 : 0;
 
     this.camera.position.set(wx, floorY + 1.62 + bob, wz);
     const euler = new THREE.Euler(this.playerPitch, this.playerYaw, 0, "YXZ");
@@ -2170,10 +2934,31 @@ export class AranyaWebGLScene {
 
       const dtSec = Math.min(0.05, (now - this.lastFrameTime) / 1000);
       this.lastFrameTime = now;
+      if (!this.visible || document.hidden) {
+        this.sampleAt = now;
+        this.frameCount = 0;
+        return;
+      }
+      this.frameCount++;
+      const elapsed = now - this.sampleAt;
+      if (elapsed >= 2500) {
+        const fps = Math.round((this.frameCount * 1000) / elapsed);
+        this.onPerformance?.({ fps, quality: this.quality });
+        this.frameCount = 0;
+        this.sampleAt = now;
+        this.lowSamples = fps < 35 ? this.lowSamples + 1 : 0;
+        if (this.requestedQuality === "auto" && this.quality === "balanced" && this.lowSamples >= 2) {
+          this.applyQuality("low");
+        }
+      }
 
-      // Animate lap pool shimmer
+      // Animate the sky and ripples while the showroom is visible.
+      const tSec = now * 0.001;
+      this.skyUniforms.uTime.value = tSec;
       this.textures.poolTex.offset.y = (this.textures.poolTex.offset.y + dtSec * 0.045) % 1;
       this.textures.poolTex.offset.x = Math.sin(now * 0.0005) * 0.02;
+      this.textures.poolNormal.offset.y = (this.textures.poolNormal.offset.y - dtSec * 0.03) % 1;
+      this.textures.poolNormal.offset.x = (this.textures.poolNormal.offset.x + dtSec * 0.015) % 1;
 
       // Pulse 3D floor waypoint rings when in walkthrough
       if (this.mode === 3 && this.waypointMeshes.length > 0) {
@@ -2184,8 +2969,8 @@ export class AranyaWebGLScene {
           wp.ring.scale.set(s, s, 1);
           const ringMat = wp.ring.material;
           if (ringMat instanceof THREE.MeshBasicMaterial) {
-            ringMat.color.set(hovered ? "#06b6d4" : "#2563eb");
-            ringMat.opacity = hovered ? 1.0 : 0.78;
+            ringMat.color.set(hovered ? "#e7b77f" : "#95693f");
+            ringMat.opacity = hovered ? 0.86 : 0.42;
           }
         }
       }
@@ -2196,7 +2981,7 @@ export class AranyaWebGLScene {
         this.updateOrbitCamera(dtSec);
       }
 
-      if (this.composer && this.renderMode !== "blueprint") {
+      if (this.composer && (this.quality === "high" || this.quality === "ultra") && this.renderMode !== "blueprint") {
         this.composer.render();
       } else {
         this.renderer.render(this.scene, this.camera);
@@ -2205,38 +2990,70 @@ export class AranyaWebGLScene {
     this.rafId = requestAnimationFrame(tick);
   }
 
+  private lastSize = { width: 0, height: 0 };
+
   public resize() {
     const w = this.canvas.clientWidth || 800;
     const h = this.canvas.clientHeight || 600;
+    if (this.lastSize.width === w && this.lastSize.height === h) return;
+    this.lastSize = { width: w, height: h };
+    const oldOverviewDistance = this.overviewDistance();
     this.camera.aspect = w / h;
+    if (this.mode === 0 && !this.orbitTransition && Math.abs(this.orbit.distance - oldOverviewDistance) < 0.01) {
+      this.orbit.distance = this.overviewDistance();
+    }
+    if (this.mode === 3) this.camera.fov = this.camera.aspect < 1 ? 68 : 59;
     this.camera.updateProjectionMatrix();
     this.renderer.setSize(w, h, false);
     this.composer?.setSize(w, h);
-    this.n8aoPass?.setSize(w, h);
-    this.smaaPass?.setSize(w, h);
+    this.bloomPass?.setSize(w, h);
+  }
+
+  private disposeAsset(group: THREE.Group) {
+    const materials = new Set<THREE.Material>();
+    const geometries = new Set<THREE.BufferGeometry>();
+    const textures = new Set<THREE.Texture>();
+    group.traverse((obj) => {
+      if (!(obj instanceof THREE.Mesh)) return;
+      geometries.add(obj.geometry);
+      for (const material of Array.isArray(obj.material) ? obj.material : [obj.material]) materials.add(material);
+    });
+    materials.forEach((material) => {
+      for (const value of Object.values(material)) {
+        if (value instanceof THREE.Texture) textures.add(value);
+      }
+      material.dispose();
+    });
+    geometries.forEach((geometry) => geometry.dispose());
+    textures.forEach((texture) => {
+      if (typeof ImageBitmap !== "undefined" && texture.image instanceof ImageBitmap) texture.image.close();
+      texture.dispose();
+    });
   }
 
   public dispose() {
     this.disposed = true;
     cancelAnimationFrame(this.rafId);
+    this.reflectors.forEach((r) => { r.removeFromParent(); r.dispose(); r.geometry.dispose(); });
+    this.reflectors = [];
     this.clearGroup(this.floorPlateGroup);
     this.clearGroup(this.interiorWalkGroup);
     this.clearGroup(this.siteGroup);
     this.clearGroup(this.roofGroup);
     this.towerFloors.forEach((fg) => this.clearGroup(fg));
-    this.gltfAssets.forEach((group) => {
-      group.traverse((obj) => {
-        if (obj instanceof THREE.Mesh) {
-          obj.geometry?.dispose();
-          if (Array.isArray(obj.material)) obj.material.forEach((m) => m.dispose());
-          else obj.material?.dispose();
-        }
-      });
-    });
+    this.gltfAssets.forEach((group) => this.disposeAsset(group));
     this.gltfAssets.clear();
     this.n8aoPass?.dispose();
+    this.bloomPass?.dispose();
+    this.outputPass?.dispose();
+    this.smaaPass?.dispose();
     this.composer?.dispose();
+    this.unitHighlightMesh.geometry.dispose();
+    (this.unitHighlightMesh.material as THREE.Material).dispose();
     this.floorHighlightMesh.geometry.dispose();
+    const outline = this.floorHighlightMesh.children[0] as THREE.LineSegments<THREE.BufferGeometry, THREE.Material>;
+    outline.geometry.dispose();
+    outline.material.dispose();
     if (this.floorHighlightMesh.material instanceof THREE.Material) {
       this.floorHighlightMesh.material.dispose();
     }
@@ -2245,6 +3062,9 @@ export class AranyaWebGLScene {
       this.skyDome.material.dispose();
     }
     this.envRT.dispose();
+    this.environments.forEach((texture) => texture.dispose());
+    this.surfaceMaps.forEach((texture) => texture.dispose());
+    this.sunLight.shadow.dispose();
     this.textures.dispose();
     Object.values(this.mats).forEach((m) => m.dispose());
     this.renderer.dispose();

@@ -33,10 +33,10 @@ export function ArchitectureBlueprintSection() {
           whileInView={{ opacity: 1, y: 0 }}
           viewport={{ once: true, amount: 0.4 }}
           transition={{ duration: 0.5 }}
-          className="font-mono-tech mb-8 flex items-center gap-3 text-xs font-semibold uppercase tracking-[0.2em] text-[#2563eb]"
+          className="font-mono-tech mb-8 flex items-center gap-3 text-xs font-semibold uppercase tracking-[0.2em] text-[#805d3b]"
         >
           <span>01</span>
-          <span className="h-px w-10 bg-[#2563eb]/45" aria-hidden="true" />
+          <span className="h-px w-10 bg-[#805d3b]/45" aria-hidden="true" />
           <span>The Architectural Narrative</span>
         </motion.div>
 
@@ -46,10 +46,10 @@ export function ArchitectureBlueprintSection() {
           whileInView={{ opacity: 1, y: 0 }}
           viewport={{ once: true, amount: 0.3 }}
           transition={{ duration: 0.65, ease: [0.22, 1, 0.36, 1] }}
-          className="max-w-5xl text-4xl font-bold leading-[1.06] tracking-[-0.03em] text-[#0b1222] sm:text-5xl lg:text-[62px]"
+          className="max-w-5xl text-4xl font-bold leading-[1.06] tracking-[-0.03em] text-[#24251e] sm:text-5xl lg:text-[62px]"
         >
           Forty-eight corner sanctuaries,{" "}
-          <span className="font-serif-display bg-gradient-to-r from-[#2563eb] via-[#0284c7] to-[#06b6d4] bg-clip-text font-normal italic text-transparent">
+          <span className="font-serif-display bg-gradient-to-r from-[#805d3b] via-[#9b754d] to-[#9a784f] bg-clip-text font-normal italic text-transparent">
             suspended between coastal breeze
           </span>{" "}
           and quiet green horizons.
@@ -61,7 +61,7 @@ export function ArchitectureBlueprintSection() {
           whileInView={{ scaleX: 1 }}
           viewport={{ once: true, amount: 0.5 }}
           transition={{ duration: 0.85, ease: [0.22, 1, 0.36, 1] }}
-          className="my-12 h-px origin-left bg-gradient-to-r from-[#0b1222]/25 via-[#2563eb]/35 to-transparent sm:my-16"
+          className="my-12 h-px origin-left bg-gradient-to-r from-[#24251e]/25 via-[#805d3b]/35 to-transparent sm:my-16"
           aria-hidden="true"
         />
 
@@ -73,12 +73,12 @@ export function ArchitectureBlueprintSection() {
             whileInView={{ opacity: 1, y: 0 }}
             viewport={{ once: true, amount: 0.3 }}
             transition={{ duration: 0.6, ease: [0.22, 1, 0.36, 1] }}
-            className="border-l-2 border-[#2563eb] pl-6 lg:sticky lg:top-28 lg:self-start"
+            className="border-l-2 border-[#805d3b] pl-6 lg:sticky lg:top-28 lg:self-start"
           >
-            <p className="font-serif-display text-3xl leading-[1.2] text-[#0b1222] sm:text-4xl">
+            <p className="font-serif-display text-3xl leading-[1.2] text-[#24251e] sm:text-4xl">
               &ldquo;Four homes per level. Zero shared living walls. Every balcony opens directly to open sky, botanical canopy, and salt air.&rdquo;
             </p>
-            <footer className="font-mono-tech mt-6 text-xs font-medium uppercase tracking-[0.16em] text-[#64748b]">
+            <footer className="font-mono-tech mt-6 text-xs font-medium uppercase tracking-[0.16em] text-[#65675d]">
               Tower A · Palghar, Maharashtra
             </footer>
           </motion.blockquote>
@@ -96,17 +96,17 @@ export function ArchitectureBlueprintSection() {
                   delay: idx * 0.1,
                   ease: [0.22, 1, 0.36, 1],
                 }}
-                className="group border-b border-[#0b1222]/10 pb-9 last:border-b-0 last:pb-0"
+                className="group border-b border-[#24251e]/10 pb-9 last:border-b-0 last:pb-0"
               >
                 <div className="flex items-baseline gap-4 sm:gap-6">
-                  <span className="font-serif-display text-3xl italic text-[#2563eb] transition-transform duration-300 group-hover:translate-x-1 sm:text-4xl">
+                  <span className="font-serif-display text-3xl italic text-[#805d3b] transition-transform duration-300 group-hover:translate-x-1 sm:text-4xl">
                     {chapter.numeral}
                   </span>
                   <div>
-                    <h3 className="text-xl font-semibold tracking-tight text-[#0b1222] sm:text-2xl">
+                    <h3 className="text-xl font-semibold tracking-tight text-[#24251e] sm:text-2xl">
                       {chapter.heading}
                     </h3>
-                    <p className="mt-3 text-[15px] leading-[1.75] text-[#475569] sm:text-base">
+                    <p className="mt-3 text-[15px] leading-[1.75] text-[#57594e] sm:text-base">
                       {chapter.body}
                     </p>
                   </div>
@@ -122,10 +122,10 @@ export function ArchitectureBlueprintSection() {
           whileInView={{ opacity: 1 }}
           viewport={{ once: true, amount: 0.5 }}
           transition={{ duration: 0.6 }}
-          className="font-mono-tech mt-16 flex flex-wrap items-center justify-between gap-4 border-t border-[#0b1222]/12 pt-6 text-[11px] font-semibold uppercase tracking-[0.18em] text-[#64748b]"
+          className="font-mono-tech mt-16 flex flex-wrap items-center justify-between gap-4 border-t border-[#24251e]/12 pt-6 text-[11px] font-semibold uppercase tracking-[0.18em] text-[#65675d]"
         >
           <span>Palghar · Maharashtra</span>
-          <span className="text-[#2563eb]">12 Residential Levels</span>
+          <span className="text-[#805d3b]">12 Residential Levels</span>
           <span>48 Corner 2 BHK Suites</span>
           <span>100% Vastu Oriented</span>
         </motion.div>

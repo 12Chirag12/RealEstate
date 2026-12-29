@@ -16,3 +16,12 @@ npm-debug.log*
 *.bin
 *.jpg
 *.gltf
+*.hdr
+*.glb
+
+# Showroom assets required by the local asset manifest
+!public/models/**/*.bin
+!public/models/**/*.gltf
+!public/models/**/*.jpg
+!public/asphalt_03_*.jpg
+!public/concrete_wall_006_*.jpg

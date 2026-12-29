@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { COMMERCIAL_PROPERTY } from "@/data/propertyConfig";
 import { getResidenceById, type SolarPresetKey } from "@/data/residences";
 import { AmenitiesGallery } from "@/components/AmenitiesGallery";
 import { ArchitectureBlueprintSection } from "@/components/ArchitectureBlueprintSection";
@@ -15,7 +16,7 @@ interface ShowcaseAppProps {
 }
 
 export function ShowcaseApp({ initialUnitId }: ShowcaseAppProps) {
-  const [sunPreset, setSunPreset] = useState<SolarPresetKey>("noon");
+  const [sunPreset, setSunPreset] = useState<SolarPresetKey>(COMMERCIAL_PROPERTY.defaultSolarPreset);
   const [activeUnitId, setActiveUnitId] = useState<number>(801);
   const [inspectTarget, setInspectTarget] = useState<InspectTarget | null>(null);
   const [dialogUnitId, setDialogUnitId] = useState<number | null>(null);
@@ -32,7 +33,7 @@ export function ShowcaseApp({ initialUnitId }: ShowcaseAppProps) {
 
   return (
     <>
-      <SiteHeader onLaunchPitch={() => setPitchTrigger((c) => c + 1)} />
+      <SiteHeader onLaunchPitch={() => setPitchTrigger((c) => c + 1)} onBook={() => setDialogUnitId(activeUnitId)} />
 
       <main id="main-content" tabIndex={-1}>
         <SpatialTwinExplorer
@@ -53,14 +54,14 @@ export function ShowcaseApp({ initialUnitId }: ShowcaseAppProps) {
         <ClientBriefSection onOpenModal={() => setDialogUnitId(activeUnitId)} />
       </main>
 
-      <footer className="border-t border-[#0b1222]/10 bg-white px-4 py-10 text-xs text-[#475569] sm:px-8">
+      <footer className="border-t border-[#24251e]/10 bg-[#fbf8f1] px-4 py-10 text-xs text-[#57594e] sm:px-8">
         <div className="mx-auto flex max-w-[1380px] flex-wrap items-center justify-between gap-4">
           <div>
-            <strong className="text-[#0b1222]">Aranya Residences // Spatial 3D</strong>
+            <strong className="text-[#24251e]">Aranya Residences // Spatial 3D</strong>
             {" · "}
             Concept architectural model · Palghar, Maharashtra
           </div>
-          <div className="font-mono-tech flex flex-wrap items-center gap-3 text-[11px] text-[#64748b]">
+          <div className="font-mono-tech flex flex-wrap items-center gap-3 text-[11px] text-[#65675d]">
             <span>Drag: Orbit / Look</span>
             <span>·</span>
             <span>WASD / Arrows: Walk Apartment</span>

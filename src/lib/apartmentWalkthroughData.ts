@@ -32,6 +32,7 @@ export interface RoomZone {
     /** Canonical facing direction vector (lookX, lookZ) */
     lookLx: number;
     lookLz: number;
+    pitch?: number;
   };
 }
 
@@ -43,8 +44,8 @@ export const SUITE_ROOMS: readonly RoomZone[] = [
     areaSqFt: 74,
     dimensions: "11'0\" × 6'8\"",
     description: "Private lift-lobby entry leading straight into the corner gallery.",
-    bounds: { minX: 1.65, maxX: 5.05, minZ: 1.15, maxZ: 4.25 },
-    waypoint: { lx: 2.35, lz: 1.75, lookLx: 1.0, lookLz: 0.7 },
+    bounds: { minX: 5.05, maxX: 8.0, minZ: 2.75, maxZ: 4.25 },
+    waypoint: { lx: 6.35, lz: 3.45, lookLx: 0.0, lookLz: 1.0 },
   },
   {
     id: "living",
@@ -64,7 +65,7 @@ export const SUITE_ROOMS: readonly RoomZone[] = [
     dimensions: "11'2\" × 8'0\"",
     description: "Stone counter peninsula with dining nook & northern daylight.",
     bounds: { minX: 1.65, maxX: 5.0, minZ: 0.2, maxZ: 4.25 },
-    waypoint: { lx: 3.45, lz: 1.65, lookLx: 0.0, lookLz: -1.0 },
+    waypoint: { lx: 2.10, lz: 3.63, lookLx: 0.42, lookLz: -1.0, pitch: -0.17 },
   },
   {
     id: "primary",
@@ -74,17 +75,27 @@ export const SUITE_ROOMS: readonly RoomZone[] = [
     dimensions: "14'2\" × 11'6\"",
     description: "Burma teak headboard wall, corner Low-E glass & sky-deck outlook.",
     bounds: { minX: 8.12, maxX: 11.9, minZ: 4.35, maxZ: 8.42 },
-    waypoint: { lx: 9.05, lz: 6.45, lookLx: 1.0, lookLz: 0.1 },
+    waypoint: { lx: 9.05, lz: 6.45, lookLx: 1.0, lookLz: 0.1, pitch: -0.14 },
   },
   {
     id: "guest",
-    name: "Guest Suite",
-    shortName: "Guest",
+    name: "Second Bedroom",
+    shortName: "Bedroom 2",
     areaSqFt: 130,
     dimensions: "12'4\" × 10'6\"",
     description: "Cross-ventilated second bedroom overlooking the green horizon.",
     bounds: { minX: 8.12, maxX: 11.9, minZ: 0.2, maxZ: 4.25 },
-    waypoint: { lx: 9.1, lz: 2.15, lookLx: 1.0, lookLz: 0.05 },
+    waypoint: { lx: 9.1, lz: 2.15, lookLx: 1.0, lookLz: -0.07, pitch: -0.14 },
+  },
+  {
+    id: "bathroom",
+    name: "Guest Bathroom",
+    shortName: "Bath",
+    areaSqFt: 74,
+    dimensions: "9'7\" × 8'0\"",
+    description: "Stone vanity, frameless shower screen and porcelain fittings.",
+    bounds: { minX: 5.05, maxX: 8.0, minZ: 0.24, maxZ: 2.73 },
+    waypoint: { lx: 6.52, lz: 2.21, lookLx: -0.20, lookLz: -1, pitch: -0.27 },
   },
   {
     id: "balcony",
@@ -94,7 +105,7 @@ export const SUITE_ROOMS: readonly RoomZone[] = [
     dimensions: "31'0\" × 5'0\"",
     description: "Full-width cantilevered glass deck overlooking Tower A & podium.",
     bounds: { minX: 1.65, maxX: 11.9, minZ: 8.48, maxZ: 10.0 },
-    waypoint: { lx: 5.75, lz: 9.25, lookLx: 0.0, lookLz: 1.0 },
+    waypoint: { lx: 5.75, lz: 9.1, lookLx: 0.27, lookLz: 1.0, pitch: -0.14 },
   },
 ];
 
@@ -134,7 +145,9 @@ export const SUITE_COLLIDERS: readonly Box2D[] = [
   { minX: 1.68, maxX: 4.92, minZ: 0.18, maxZ: 0.92 }, // Kitchen rear counter
   { minX: 4.22, maxX: 4.94, minZ: 0.85, maxZ: 2.65 }, // Kitchen side counter
   { minX: 2.68, maxX: 4.12, minZ: 2.38, maxZ: 3.28 }, // Dining table
-  { minX: 5.42, maxX: 7.68, minZ: 0.22, maxZ: 1.28 }, // Common bath / vanity block
+  { minX: 5.31, maxX: 7.79, minZ: 0.22, maxZ: 1.20 }, // Vanity
+  { minX: 5.25, maxX: 5.88, minZ: 1.57, maxZ: 2.23 }, // WC
+  { minX: 7.10, maxX: 7.18, minZ: 0.95, maxZ: 1.87 }, // Shower screen
   { minX: 2.5, maxX: 3.62, minZ: 4.95, maxZ: 7.98 }, // Living sofa + lounge
   { minX: 3.98, maxX: 5.22, minZ: 5.75, maxZ: 7.22 }, // Coffee table
   { minX: 7.24, maxX: 7.98, minZ: 5.42, maxZ: 7.92 }, // TV console
@@ -167,7 +180,6 @@ export function worldToCanonical(
 }
 
 export function detectRoomAtCanonical(lx: number, lz: number): RoomZone {
-  if (lz >= 8.48) return SUITE_ROOMS[5]; // balcony
   for (const room of SUITE_ROOMS) {
     const b = room.bounds;
     if (lx >= b.minX && lx <= b.maxX && lz >= b.minZ && lz <= b.maxZ) {
@@ -184,13 +196,15 @@ export function detectRoomAtCanonical(lx: number, lz: number): RoomZone {
 export function resolveSuiteCollision(
   nextLx: number,
   nextLz: number,
-  radius = 0.28
+  radius = 0.28,
+  unit = 1
 ): [number, number] {
   let x = Math.max(1.82, Math.min(11.75, nextLx));
   let z = Math.max(0.34, Math.min(9.84, nextLz));
 
+  const colliders = collisionBoxes(unit);
   for (let pass = 0; pass < 2; pass++) {
-    for (const c of SUITE_COLLIDERS) {
+    for (const c of colliders) {
       const closestX = Math.max(c.minX, Math.min(x, c.maxX));
       const closestZ = Math.max(c.minZ, Math.min(z, c.maxZ));
       const dx = x - closestX;
@@ -220,4 +234,96 @@ export function resolveSuiteCollision(
   }
 
   return [x, z];
+}
+
+
+type PlanPoint = readonly [number, number];
+
+/** The two plans use an opening on opposite sides of the guest bath partition. */
+export function bathroomWallSegments(unit: number): readonly [number, number][] {
+  return unit % 2 === 0 ? [[5.05, 5.72], [6.72, 8.0]] : [[5.05, 6.27], [7.28, 8.0]];
+}
+
+function collisionBoxes(unit: number): readonly Box2D[] {
+  return [...SUITE_COLLIDERS, ...bathroomWallSegments(unit).map(([minX, maxX]) => ({
+    minX, maxX, minZ: 2.58, maxZ: 2.75,
+  }))];
+}
+
+export function routeThroughSuite(from: PlanPoint, to: PlanPoint, unit: number): PlanPoint[] {
+  const radius = 0.27;
+  const colliders = collisionBoxes(unit);
+  const clear = (x: number, z: number) =>
+    x >= 1.82 && x <= 11.75 && z >= 0.34 && z <= 9.84 &&
+    colliders.every((box) => {
+      const dx = Math.max(box.minX - x, x - box.maxX, 0);
+      const dz = Math.max(box.minZ - z, z - box.maxZ, 0);
+      return dx * dx + dz * dz >= radius * radius;
+    });
+
+  const hasLine = (a: PlanPoint, b: PlanPoint) => {
+    const steps = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 0.1);
+    for (let i = 1; i <= steps; i++) {
+      const ratio = i / steps;
+      if (!clear(a[0] + (b[0] - a[0]) * ratio, a[1] + (b[1] - a[1]) * ratio)) return false;
+    }
+    return true;
+  };
+
+  if (hasLine(from, to)) return [from, to];
+
+  // Search the walkable area, then remove every corner that can be reached directly.
+  const cell = 0.16;
+  const width = 63;
+  const height = 60;
+  const point = (index: number): PlanPoint => [1.82 + (index % width) * cell, 0.34 + Math.floor(index / width) * cell];
+  const nearest = (position: PlanPoint) => {
+    let best = -1;
+    let distance = 0.52;
+    for (let index = 0; index < width * height; index++) {
+      const candidate = point(index);
+      const d = Math.hypot(position[0] - candidate[0], position[1] - candidate[1]);
+      if (d < distance && clear(...candidate) && hasLine(position, candidate)) {
+        best = index;
+        distance = d;
+      }
+    }
+    return best;
+  };
+
+  const start = nearest(from);
+  const goal = nearest(to);
+  if (start < 0 || goal < 0) return [];
+  const previous = new Int32Array(width * height).fill(-1);
+  previous[start] = start;
+  const queue = [start];
+  for (let i = 0; i < queue.length && previous[goal] < 0; i++) {
+    const node = queue[i];
+    const column = node % width;
+    const row = Math.floor(node / width);
+    const adjacent = [
+      column > 0 ? node - 1 : -1, column < width - 1 ? node + 1 : -1,
+      row > 0 ? node - width : -1, row < height - 1 ? node + width : -1,
+    ];
+    for (const next of adjacent) {
+      if (next < 0 || previous[next] >= 0 || !hasLine(point(node), point(next))) continue;
+      previous[next] = node;
+      queue.push(next);
+    }
+  }
+
+  if (previous[goal] < 0) return [];
+  const points: PlanPoint[] = [to];
+  for (let node = goal; node !== start; node = previous[node]) points.push(point(node));
+  points.push(point(start), from);
+  points.reverse();
+  const smoothed = [from];
+  let last = 0;
+  while (last < points.length - 1) {
+    let next = points.length - 1;
+    while (next > last + 1 && !hasLine(points[last], points[next])) next--;
+    smoothed.push(points[next]);
+    last = next;
+  }
+  return smoothed;
 }

@@ -2,17 +2,23 @@ import * as THREE from "three";
 
 export interface AranyaTextureSet {
   poolTex: THREE.CanvasTexture;
+  poolNormal: THREE.CanvasTexture;
   oakColor: THREE.CanvasTexture;
   oakBump: THREE.CanvasTexture;
+  oakNormal: THREE.CanvasTexture;
   travertineColor: THREE.CanvasTexture;
   travertineBump: THREE.CanvasTexture;
+  travertineNormal: THREE.CanvasTexture;
   marbleColor: THREE.CanvasTexture;
   teakColor: THREE.CanvasTexture;
   teakBump: THREE.CanvasTexture;
+  teakNormal: THREE.CanvasTexture;
   fabricColor: THREE.CanvasTexture;
   fabricBump: THREE.CanvasTexture;
+  fabricNormal: THREE.CanvasTexture;
   paverColor: THREE.CanvasTexture;
   paverBump: THREE.CanvasTexture;
+  paverNormal: THREE.CanvasTexture;
   grassColor: THREE.CanvasTexture;
   tvScreenTex: THREE.CanvasTexture;
   artCanvasTex: THREE.CanvasTexture;
@@ -50,6 +56,76 @@ function makeCanvas(w: number, h: number): [HTMLCanvasElement, CanvasRenderingCo
   c.height = h;
   const ctx = c.getContext("2d")!;
   return [c, ctx];
+}
+
+/** Computes a tangent-space normal map from a grayscale height canvas via Sobel gradients. */
+function heightToNormalTexture(
+  heightCanvas: HTMLCanvasElement,
+  rx: number,
+  ry: number,
+  strength = 2.2
+): THREE.CanvasTexture {
+  const w = heightCanvas.width;
+  const h = heightCanvas.height;
+  const srcCtx = heightCanvas.getContext("2d")!;
+  const srcData = srcCtx.getImageData(0, 0, w, h).data;
+  const [outCanvas, outCtx] = makeCanvas(w, h);
+  const outImg = outCtx.createImageData(w, h);
+  const dst = outImg.data;
+
+  const sampleH = (x: number, y: number) => {
+    const wx = ((x % w) + w) % w;
+    const wy = ((y % h) + h) % h;
+    return srcData[(wy * w + wx) * 4] / 255;
+  };
+
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const tl = sampleH(x - 1, y - 1);
+      const t = sampleH(x, y - 1);
+      const tr = sampleH(x + 1, y - 1);
+      const l = sampleH(x - 1, y);
+      const r = sampleH(x + 1, y);
+      const bl = sampleH(x - 1, y + 1);
+      const b = sampleH(x, y + 1);
+      const br = sampleH(x + 1, y + 1);
+
+      const dX = (tr + 2 * r + br - (tl + 2 * l + bl)) * strength;
+      const dY = (bl + 2 * b + br - (tl + 2 * t + tr)) * strength;
+      const len = Math.hypot(-dX, -dY, 1) || 1;
+      const idx = (y * w + x) * 4;
+      dst[idx] = Math.round(((-dX / len) * 0.5 + 0.5) * 255);
+      dst[idx + 1] = Math.round(((-dY / len) * 0.5 + 0.5) * 255);
+      dst[idx + 2] = Math.round(((1 / len) * 0.5 + 0.5) * 255);
+      dst[idx + 3] = 255;
+    }
+  }
+  outCtx.putImageData(outImg, 0, 0);
+  return configureRepeat(outCanvas, rx, ry, false);
+}
+
+function buildPoolNormalTexture(): THREE.CanvasTexture {
+  const [hCanvas, hCtx] = makeCanvas(256, 256);
+  const img = hCtx.createImageData(256, 256);
+  const d = img.data;
+  for (let y = 0; y < 256; y++) {
+    for (let x = 0; x < 256; x++) {
+      const u = (x / 256) * Math.PI * 2;
+      const v = (y / 256) * Math.PI * 2;
+      const wave =
+        Math.sin(u * 4 + Math.cos(v * 3)) * 0.35 +
+        Math.cos(v * 5 + Math.sin(u * 2)) * 0.35 +
+        Math.sin((u + v) * 6) * 0.2;
+      const g = Math.max(0, Math.min(255, Math.round((wave * 0.5 + 0.5) * 255)));
+      const idx = (y * 256 + x) * 4;
+      d[idx] = g;
+      d[idx + 1] = g;
+      d[idx + 2] = g;
+      d[idx + 3] = 255;
+    }
+  }
+  hCtx.putImageData(img, 0, 0);
+  return heightToNormalTexture(hCanvas, 4, 12, 1.8);
 }
 
 function buildPoolTexture(): THREE.CanvasTexture {
@@ -336,43 +412,35 @@ function buildPaverPair(): [THREE.CanvasTexture, THREE.CanvasTexture] {
 function buildGrassTexture(): THREE.CanvasTexture {
   const [c, ctx] = makeCanvas(256, 256);
   const rng = makeRng(819);
-  ctx.fillStyle = "#5f844c";
+  ctx.fillStyle = "#485a3a";
   ctx.fillRect(0, 0, 256, 256);
 
-  for (let i = 0; i < 1600; i++) {
+  for (let i = 0; i < 2400; i++) {
     const x = rng() * 256;
     const y = rng() * 256;
     ctx.fillStyle =
-      rng() > 0.5 ? "rgba(124, 166, 94, 0.35)" : "rgba(62, 92, 46, 0.35)";
-    ctx.fillRect(x, y, 2 + rng() * 3, 2 + rng() * 3);
+      rng() > 0.45 ? "rgba(104, 126, 79, 0.34)" : "rgba(42, 56, 32, 0.42)";
+    ctx.fillRect(x, y, 1.5 + rng() * 2.5, 2 + rng() * 3.5);
   }
-  return configureRepeat(c, 4, 4, true);
+  return configureRepeat(c, 6, 6, true);
 }
 
 function buildTvArtworkTexture(): THREE.CanvasTexture {
   const [c, ctx] = makeCanvas(512, 256);
   const sky = ctx.createLinearGradient(0, 0, 0, 256);
-  sky.addColorStop(0, "#0f172a");
-  sky.addColorStop(0.55, "#1d4ed8");
-  sky.addColorStop(0.82, "#38bdf8");
-  sky.addColorStop(1, "#082f49");
+  sky.addColorStop(0, "#191c24");
+  sky.addColorStop(0.5, "#3f4c5e");
+  sky.addColorStop(0.82, "#c69267");
+  sky.addColorStop(1, "#2a2723");
   ctx.fillStyle = sky;
   ctx.fillRect(0, 0, 512, 256);
 
-  // Abstract coastal sunset horizon on OLED screen
-  const sun = ctx.createRadialGradient(340, 130, 8, 340, 130, 95);
-  sun.addColorStop(0, "rgba(255, 237, 213, 0.95)");
-  sun.addColorStop(0.45, "rgba(56, 189, 248, 0.35)");
-  sun.addColorStop(1, "rgba(15, 23, 42, 0)");
+  const sun = ctx.createRadialGradient(340, 140, 8, 340, 140, 105);
+  sun.addColorStop(0, "rgba(255, 234, 204, 0.92)");
+  sun.addColorStop(0.45, "rgba(218, 152, 96, 0.32)");
+  sun.addColorStop(1, "rgba(25, 28, 36, 0)");
   ctx.fillStyle = sun;
   ctx.fillRect(0, 0, 512, 256);
-
-  ctx.fillStyle = "rgba(255,255,255,0.85)";
-  ctx.font = "600 18px sans-serif";
-  ctx.fillText("ARANYA · PALGHAR COAST", 28, 44);
-  ctx.fillStyle = "rgba(186, 230, 253, 0.72)";
-  ctx.font = "500 11px monospace";
-  ctx.fillText("2 BHK CORNER SANCTUARY · LIVE SOLAR FEED", 28, 66);
 
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
@@ -444,12 +512,23 @@ function buildSkyTexture(
 
 export function createPbrTextureSet(): AranyaTextureSet {
   const poolTex = buildPoolTexture();
+  const poolNormal = buildPoolNormalTexture();
   const [oakColor, oakBump] = buildOakPair();
+  const oakNormal = heightToNormalTexture(oakBump.image as HTMLCanvasElement, 3.5, 3.5, 2.1);
   const [travertineColor, travertineBump] = buildTravertinePair();
+  const travertineNormal = heightToNormalTexture(
+    travertineBump.image as HTMLCanvasElement,
+    2,
+    2,
+    2.4
+  );
   const marbleColor = buildMarbleTexture();
   const [teakColor, teakBump] = buildTeakPair();
+  const teakNormal = heightToNormalTexture(teakBump.image as HTMLCanvasElement, 1, 2, 2.0);
   const [fabricColor, fabricBump] = buildFabricPair();
+  const fabricNormal = heightToNormalTexture(fabricBump.image as HTMLCanvasElement, 8, 8, 1.4);
   const [paverColor, paverBump] = buildPaverPair();
+  const paverNormal = heightToNormalTexture(paverBump.image as HTMLCanvasElement, 5, 5, 2.6);
   const grassColor = buildGrassTexture();
   const tvScreenTex = buildTvArtworkTexture();
   const artCanvasTex = buildCanvasArtTexture();
@@ -464,17 +543,23 @@ export function createPbrTextureSet(): AranyaTextureSet {
 
   const all: THREE.Texture[] = [
     poolTex,
+    poolNormal,
     oakColor,
     oakBump,
+    oakNormal,
     travertineColor,
     travertineBump,
+    travertineNormal,
     marbleColor,
     teakColor,
     teakBump,
+    teakNormal,
     fabricColor,
     fabricBump,
+    fabricNormal,
     paverColor,
     paverBump,
+    paverNormal,
     grassColor,
     tvScreenTex,
     artCanvasTex,
@@ -487,17 +572,23 @@ export function createPbrTextureSet(): AranyaTextureSet {
 
   return {
     poolTex,
+    poolNormal,
     oakColor,
     oakBump,
+    oakNormal,
     travertineColor,
     travertineBump,
+    travertineNormal,
     marbleColor,
     teakColor,
     teakBump,
+    teakNormal,
     fabricColor,
     fabricBump,
+    fabricNormal,
     paverColor,
     paverBump,
+    paverNormal,
     grassColor,
     tvScreenTex,
     artCanvasTex,

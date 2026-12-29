@@ -36,14 +36,14 @@ export const SUN_PRESETS: Record<SolarPresetKey, SunPreset> = {
     e: 0.48,
     tint: [1.06, 0.93, 0.78],
     label: "17:45 Golden Hr",
-    shortLabel: "Golden",
+    shortLabel: "Golden hour",
   },
   dusk: {
     a: 1.48,
     e: 0.36,
     tint: [0.88, 0.93, 1.02],
-    label: "18:45 Soft Dusk",
-    shortLabel: "Dusk",
+    label: "20:00 Night",
+    shortLabel: "Night",
   },
 };
 
