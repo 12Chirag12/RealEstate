@@ -223,9 +223,9 @@ body { background: var(--aranya-paper); color: var(--aranya-ink); }
   left: 0;
   right: 0;
   z-index: 40;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.12);
-  background: rgba(18, 17, 15, 0.42);
-  backdrop-filter: blur(18px) saturate(1.2);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(16, 15, 13, 0.28);
+  backdrop-filter: blur(18px) saturate(1.18);
   color: #f6f3eb;
 }
 
@@ -360,18 +360,18 @@ body { background: var(--aranya-paper); color: var(--aranya-ink); }
 /* Floating Smoked-Glass Property Panel (Right Edge Desktop, Drawer Mobile — Image 4) */
 .showroom-panel {
   position: absolute;
-  top: 78px;
-  right: clamp(16px, 2.5vw, 32px);
+  top: 70px;
+  right: clamp(16px, 2.2vw, 28px);
   z-index: 5;
-  width: min(306px, calc(100vw - 32px));
-  max-height: calc(100svh - 148px);
+  width: min(282px, calc(100vw - 32px));
+  max-height: calc(100svh - 104px);
   overflow-y: auto;
-  padding: 14px 15px;
+  padding: 13px 14px;
   border-radius: 12px;
-  border: 1px solid rgba(255, 255, 255, 0.16);
-  background: rgba(18, 17, 15, 0.62);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(16, 15, 13, 0.46);
   backdrop-filter: blur(22px) saturate(1.2);
-  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.36), inset 0 1px 0 rgba(255, 255, 255, 0.12);
   color: #f6f3eb;
 }
 
@@ -390,12 +390,12 @@ body { background: var(--aranya-paper); color: var(--aranya-ink); }
   color: #d3a775;
 }
 .showroom-panel-head h2 {
-  margin-top: 3px;
-  font: 400 26px/1.05 var(--font-serif), Georgia, serif;
+  margin-top: 2px;
+  font: 400 24px/1.04 var(--font-serif), Georgia, serif;
   color: #ffffff;
 }
 
-.showroom-selection { display: grid; gap: 9px; margin-top: 10px; }
+.showroom-selection { display: grid; gap: 7px; margin-top: 8px; }
 .showroom-steps {
   display: flex;
   justify-content: space-between;
@@ -437,8 +437,8 @@ body { background: var(--aranya-paper); color: var(--aranya-ink); }
 
 .showroom-tower-spec, .showroom-home-spec {
   display: grid;
-  gap: 8px;
-  padding-block: 8px 11px;
+  gap: 6px;
+  padding-block: 6px 8px;
   border-bottom: 1px solid rgba(255, 255, 255, 0.12);
 }
 .showroom-tower-spec { grid-template-columns: repeat(3, 1fr); }
@@ -734,4 +734,4 @@ body { background: var(--aranya-paper); color: var(--aranya-ink); }
   .showroom-stage canvas { transition: none !important; }
 }
 .showroom .hud-glass-dark { background: rgba(20, 19, 17, 0.78); box-shadow: none; backdrop-filter: blur(16px); border-radius: 10px; }
-.showroom .hud-glass-dark svg { max-height: 168px; width: auto; margin-inline: auto; }
+.showroom .hud-glass-dark svg { max-height: 148px; width: auto; margin-inline: auto; }

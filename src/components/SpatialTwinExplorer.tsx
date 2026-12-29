@@ -3,7 +3,7 @@
 import Link from "next/link";
 import {
   ArrowDown, ArrowLeft, ArrowRight, ArrowUp, ArrowUpRight, Building2, Calendar,
-  Compass, Crosshair, Eye, EyeOff, Layers, MapPin, Maximize2, Minimize2, Minus,
+  Compass, Crosshair, Eye, EyeOff, Layers, Maximize2, Minimize2, Minus,
   Moon, Pause, Play, Plus, RefreshCw, RotateCcw, RotateCw, SlidersHorizontal,
   Sparkles, Sun, Sunrise, Sunset, Waves,
 } from "lucide-react";
@@ -727,22 +727,6 @@ export function SpatialTwinExplorer({
 
         {!hudHidden && (
           <>
-            {/* Quiet Editorial Title Floating Over Sky (Desktop Overview) */}
-            {mode === 0 && tour < 0 && (
-              <div className="showroom-hero-brand">
-                <p className="showroom-eyebrow">
-                  <MapPin size={12} aria-hidden="true" /> {PROPERTY.location}
-                </p>
-                <h1>
-                  {PROPERTY.name.split(" ")[0]}{" "}
-                  <em>{PROPERTY.name.split(" ").slice(1).join(" ")}</em>
-                </h1>
-                <p className="showroom-lead">
-                  Explore {PROPERTY.tower} in real time—from the landscaped arrival plaza to furnished corner residences.
-                </p>
-              </div>
-            )}
-
             {/* Compact Top-Left Breadcrumb When Inside Floors/Residences */}
             {mode > 0 && (
               <div className="showroom-stage-heading">

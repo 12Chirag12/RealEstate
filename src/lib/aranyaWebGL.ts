@@ -809,7 +809,21 @@ export class AranyaWebGLScene {
         assign(map);
       });
     };
-    const { road, slab, whiteWall } = this.mats;
+    const { road, cobble, slab, whiteWall } = this.mats;
+    useMap("/cobblestone_04_diff.jpg", 10, 10, true, (map) => {
+      cobble.map = map;
+      cobble.color.set("#a6a19a");
+      cobble.needsUpdate = true;
+    });
+    useMap("/cobblestone_04_nor_gl.jpg", 10, 10, false, (map) => {
+      cobble.normalMap = map;
+      cobble.normalScale.setScalar(0.85);
+      cobble.needsUpdate = true;
+    });
+    useMap("/cobblestone_04_arm.jpg", 10, 10, false, (map) => {
+      cobble.aoMap = cobble.roughnessMap = map;
+      cobble.needsUpdate = true;
+    });
     useMap("/asphalt_03_diff.jpg", 12, 3, true, (map) => {
       road.map = map;
       road.color.set("#d6d3ce");
@@ -839,31 +853,38 @@ export class AranyaWebGLScene {
   private loadSiteModels() {
     const loader = new GLTFLoader();
     const palms: number[][] = [
-      [-6.2, 0.14, 16.4, 5.4],
-      [6.2, 0.14, 16.4, 5.8],
-      [-12.2, 0.12, 13.8, 4.9],
-      [12.4, 0.12, 13.9, 5.2],
-      [18.8, 0.14, 8.8, 6.1],
-      [18.6, 0.14, -9.2, 5.4],
-      [-17.5, 0.12, 4.5, 5.3],
+      [-6.8, 0.14, 16.0, 5.8],
+      [6.8, 0.14, 16.0, 6.0],
+      [-13.4, 0.12, 13.8, 6.2],
+      [13.4, 0.12, 13.9, 5.9],
+      [-21.8, -0.1, 14.5, 7.8],
+      [-19.5, -0.1, 19.2, 6.6],
+      [22.5, 4.9, 7.5, 5.6],
+      [27.5, -0.1, 14.8, 7.4],
+      [18.8, 0.14, -9.2, 5.6],
+      [-17.5, 0.12, 4.5, 5.6],
     ];
     const cars: number[][] = [
-      [0.2, 0.14, 15.85, 1.57],
-      [-11.3, -0.28, 20.45, 1.51],
-      [10.8, -0.28, 22.45, -1.54],
+      [0.0, 0.08, 13.4, 0.08],
+      [-12.8, -0.25, 22.8, 1.38],
+      [12.4, -0.25, 23.6, -1.42],
     ];
     const shrubSpots: number[][] = [
-      [-9.8, 0.15, 15.2, 0.85], [-7.8, 0.15, 15.5, 0.72],
-      [7.8, 0.15, 15.5, 0.78], [9.8, 0.15, 15.2, 0.88],
-      [13.4, 0.15, 11.2, 0.82], [-14.2, 0.15, 10.6, 0.92],
-      [-14.6, 0.15, -8.5, 1.05], [16.8, 0.15, -11.4, 0.95],
+      [-10.2, 0.15, 14.8, 0.92], [-7.8, 0.15, 15.2, 0.82],
+      [7.8, 0.15, 15.2, 0.85], [10.4, 0.15, 14.8, 0.94],
+      [-16.4, 4.45, 9.6, 1.1], [-12.8, 4.45, 9.8, 1.0],
+      [-5.6, 4.35, 11.4, 0.95], [5.8, 4.35, 11.4, 0.98],
+      [14.2, 4.85, 10.6, 1.05], [19.4, 5.2, 9.8, 1.12],
+      [-15.2, 0.15, 12.2, 1.05], [16.8, 0.15, 11.4, 1.02],
     ];
     const podiumFerns: number[][] = [
-      [-11.4, 3.82, 9.45, 0.62], [-8.8, 3.82, 9.45, 0.56],
-      [-6.2, 3.82, 9.45, 0.65], [6.2, 3.82, 9.45, 0.6],
-      [8.8, 3.82, 9.45, 0.64], [11.4, 3.82, 9.45, 0.58],
-      [-5.2, 0.25, 14.5, 0.58], [5.2, 0.25, 14.5, 0.58],
-      [18.2, 0.24, 3.2, 0.56], [18.2, 0.24, -1.8, 0.58],
+      [-11.8, 4.25, 10.2, 0.72], [-8.8, 4.25, 10.2, 0.68],
+      [-5.8, 4.25, 10.2, 0.72], [5.8, 4.25, 10.2, 0.72],
+      [8.8, 4.25, 10.2, 0.74], [11.8, 4.25, 10.2, 0.72],
+      [-19.2, 4.4, 11.4, 0.78], [-16.2, 4.4, 11.2, 0.74],
+      [14.8, 4.95, 12.2, 0.78], [18.5, 5.35, 12.8, 0.82],
+      [22.4, 5.8, 13.4, 0.78],
+      [-6.2, 0.2, 14.6, 0.64], [6.2, 0.2, 14.6, 0.64],
     ];
     const lamps: number[][] = [
       [-16, -0.13, 17.3, Math.PI],
@@ -1278,67 +1299,41 @@ export class AranyaWebGLScene {
   }
 
   private buildSiteBlock() {
-    // Roads & curved arrival forecourt inspired by coastal luxury tower arrival
-    const avenue = this.addBox(this.siteGroup, 0, -0.33, 21.5, 174, 0.04, 7.6, this.mats.road, { castShadow: false });
-    const sideStreet = this.addBox(this.siteGroup, 26, -0.32, -1, 138, 0.04, 6.8, this.mats.road, { castShadow: false });
+    // Sweeping Cobblestone Circular Motor-Court Forecourt + Boulevards (matching Image 2 arrival roundabout)
+    const forecourtDisc = new THREE.Mesh(new THREE.CircleGeometry(30, 56), this.mats.cobble);
+    forecourtDisc.rotation.x = -Math.PI / 2;
+    forecourtDisc.position.set(0, -0.27, 23.5);
+    forecourtDisc.receiveShadow = true;
+    this.siteGroup.add(forecourtDisc);
+
+    // Sweeping stone forecourt curb rim & central radial island border
+    const driveRim = new THREE.Mesh(new THREE.RingGeometry(24.4, 25.1, 56), this.mats.stone);
+    driveRim.rotation.x = -Math.PI / 2;
+    driveRim.position.set(0, -0.255, 23.5);
+    this.siteGroup.add(driveRim);
+
+    const avenue = this.addBox(this.siteGroup, 0, -0.33, 25.5, 180, 0.04, 8.2, this.mats.road, { castShadow: false });
+    const sideStreet = this.addBox(this.siteGroup, 29, -0.32, -2, 144, 0.04, 6.8, this.mats.road, { castShadow: false });
     sideStreet.rotation.y = Math.PI / 2;
     avenue.receiveShadow = sideStreet.receiveShadow = true;
 
-    // Paved semicircular Porte-Cochère driveway loop leading up to arrival plaza
-    const driveMat = this.mats.balconyTile;
-    const driveArc = new THREE.Mesh(new THREE.RingGeometry(6.8, 11.4, 36, 1, 0, Math.PI), driveMat);
-    driveArc.rotation.x = -Math.PI / 2;
-    driveArc.position.set(0, -0.27, 17.6);
-    driveArc.receiveShadow = true;
-    this.siteGroup.add(driveArc);
-
-    const markings = new THREE.MeshStandardMaterial({ color: "#cfc8b2", roughness: 0.89 });
-    const laneMarks = [];
-    for (let x = -77; x <= 77; x += 6) {
-      if (Math.abs(x - 26) > 5 && Math.abs(x) > 8) laneMarks.push({ x, yBase: -0.28, z: 21.5 });
-    }
-    this.addInstancedBoxes(this.siteGroup, laneMarks, 2.6, 0.012, 0.11, markings, { castShadow: false });
-    for (const x of [-9.5, 9.5]) {
-      const stripes = Array.from({ length: 7 }, (_, stripe) => ({ x, yBase: -0.278, z: 18.8 + stripe * 0.87 }));
-      this.addInstancedBoxes(this.siteGroup, stripes, 2.4, 0.012, 0.31, markings, { castShadow: false });
-    }
-    this.addBox(this.siteGroup, 0, -0.29, 17.35, 90, 0.17, 1.5, this.mats.balconyTile, { castShadow: false });
-    this.addBox(this.siteGroup, 22.15, -0.29, -2, 1.55, 0.17, 62, this.mats.balconyTile, { castShadow: false });
-
-    // Realistic metropolitan/coastal mid-rise and high-rise skyline context (slender glass & limestone towers)
-    const neighborStone = new THREE.MeshStandardMaterial({ color: "#9c9487", roughness: 0.84 });
-    const neighborGlass = new THREE.MeshStandardMaterial({ color: "#2d3948", roughness: 0.25, metalness: 0.65 });
-    const band = new THREE.MeshStandardMaterial({ color: "#bfb7aa", roughness: 0.78 });
-    const contextTowers: [number, number, number, number, number][] = [
-      [-58, 16, 12, 22, 12],
-      [-64, -28, 14, 30, 12],
-      [58, -26, 14, 34, 12],
-      [60, 20, 12, 24, 12],
-      [-16, -62, 16, 26, 12],
-      [24, -64, 14, 32, 12],
-    ];
-    for (const [x, z, width, height, depth] of contextTowers) {
-      this.addBox(this.siteGroup, x, -0.32, z, width, height, depth, neighborStone, { castShadow: false });
-      this.addBox(this.siteGroup, x, -0.2, z, width + 0.08, height - 1.2, depth * 0.66, neighborGlass, { castShadow: false });
-      this.addBox(this.siteGroup, x, height - 0.32, z, width + 0.38, 0.32, depth + 0.38, band, { castShadow: false });
-      const frontGlaze = [];
-      for (let level = 2.6; level < height - 1.5; level += 3.1) {
-        for (const facing of [-1, 1]) {
-          frontGlaze.push({ x, yBase: level, z: z + facing * (depth / 2 + 0.02) });
-        }
-      }
-      this.addInstancedBoxes(this.siteGroup, frontGlaze, width * 0.82, 0.24, 0.06, band, { castShadow: false });
+    // Warm brass bollards glowing along curved cobblestone roundabout edge
+    for (let a = -0.82; a <= 0.82; a += 0.205) {
+      const bx = Math.sin(a) * 16.5;
+      const bz = 14.8 + Math.cos(a) * 2.2;
+      this.addBox(this.siteGroup, bx, -0.25, bz, 0.14, 0.68, 0.14, this.mats.slate);
+      this.addBox(this.siteGroup, bx, 0.43, bz, 0.16, 0.08, 0.16, this.mats.warmGlow, { castShadow: false });
     }
 
-    // Muted coastal landscape ground fading cleanly into sunset HDRI horizon (zero neon-green cones/balls)
+    // Distant coastal wooded terrain rising gently beyond perimeter trees (zero floating boxy neighbors)
     const grassMap = this.textures.grassColor.clone();
     grassMap.repeat.setScalar(42);
     this.surfaceMaps.push(grassMap);
     const terrainMaterial = new THREE.MeshStandardMaterial({
       map: grassMap,
-      color: "#868f71",
-      roughness: 0.94,
-      envMapIntensity: 0.52,
+      color: "#434c3a",
+      roughness: 0.96,
+      envMapIntensity: 0.4,
     });
     const terrain = new THREE.PlaneGeometry(420, 420, 48, 48);
     terrain.rotateX(-Math.PI / 2);
@@ -1347,7 +1342,7 @@ export class AranyaWebGLScene {
       const x = position.getX(vertex);
       const z = position.getZ(vertex);
       const r = Math.hypot(x, z);
-      const gentle = Math.min(1, Math.max(0, (r - 85) / 55)) * (Math.sin(x * 0.04) * Math.cos(z * 0.04) * 2.2);
+      const gentle = Math.min(1, Math.max(0, (r - 65) / 55)) * (Math.sin(x * 0.04) * Math.cos(z * 0.04) * 2.8);
       position.setY(vertex, gentle - 0.36);
     }
     terrain.computeVertexNormals();
@@ -1356,68 +1351,109 @@ export class AranyaWebGLScene {
     this.siteGroup.add(terrainMesh);
 
     // Clean site plinth & landscaped travertine courtyard
-    this.addContactShadow(this.siteGroup, 0, -0.326, 0, 44, 38);
-    this.addBox(this.siteGroup, 0, -0.32, 0, 36.6, 0.39, 31.6, this.mats.stone, { addWire: true });
-    this.addBox(this.siteGroup, 0, 0.07, 0, 35.8, 0.05, 30.8, this.mats.balconyTile, { castShadow: false });
-    this.addBox(this.siteGroup, 0, 0.12, 0, 27, 0.1, 23, this.mats.stone, { castShadow: false });
+    this.addContactShadow(this.siteGroup, 0, -0.326, 0, 52, 40);
+    this.addBox(this.siteGroup, 0, -0.32, 0, 42.0, 0.39, 32.0, this.mats.stone, { addWire: true });
+    this.addBox(this.siteGroup, 0, 0.07, 0, 40.8, 0.05, 31.2, this.mats.balconyTile, { castShadow: false });
 
-    // Sculpted Arrival Plaza + Slatted Timber Porte-Cochère Canopy
-    for (let i = 0; i < 6; i++) {
-      this.addBox(
-        this.siteGroup,
-        0,
-        0.12 + i * 0.095,
-        15.1 - i * 0.64,
-        7.6,
-        0.11,
-        0.68,
-        this.mats.slab
-      );
-    }
-    this.addBox(this.siteGroup, 0, 3.85, 13.6, 9.0, 0.22, 4.5, this.mats.slab, { addWire: true });
-    this.addBox(this.siteGroup, 0, 4.07, 13.6, 9.04, 0.05, 4.54, this.mats.slate, { castShadow: false });
-    this.addBox(this.siteGroup, 0, 3.82, 13.6, 8.2, 0.04, 3.9, this.mats.teak, { castShadow: false });
+    // Glowing Double-Height Porte-Cochère Arrival Lobby + Warm Timber Canopy
+    this.addBox(this.siteGroup, 0, 0.08, 12.8, 10.6, 0.14, 5.2, this.mats.balconyTile);
+    this.addBox(this.siteGroup, 0, 4.18, 12.6, 11.4, 0.34, 5.6, this.mats.slab, { addWire: true });
+    this.addBox(this.siteGroup, 0, 4.52, 12.6, 11.48, 0.08, 5.68, this.mats.slate, { castShadow: false });
+    this.addBox(this.siteGroup, 0, 4.12, 12.6, 10.6, 0.06, 5.0, this.mats.teak, { castShadow: false });
     const porteRibs: { x: number; yBase: number; z: number }[] = [];
-    for (let rx = -3.6; rx <= 3.6; rx += 0.45) {
-      porteRibs.push({ x: rx, yBase: 3.74, z: 13.6 });
+    for (let rx = -4.9; rx <= 4.9; rx += 0.42) {
+      porteRibs.push({ x: rx, yBase: 4.03, z: 12.6 });
     }
-    this.addInstancedBoxes(this.siteGroup, porteRibs, 0.07, 0.09, 3.8, this.mats.woodLight);
-    this.addBox(this.siteGroup, 0, 3.78, 15.3, 6.2, 0.04, 0.08, this.mats.facadeGlow, { castShadow: false });
-    for (const cx of [-3.7, 3.7]) {
-      this.addBox(this.siteGroup, cx, 0.22, 15.2, 0.42, 3.65, 0.42, this.mats.stone);
+    this.addInstancedBoxes(this.siteGroup, porteRibs, 0.07, 0.1, 4.8, this.mats.woodLight);
+    for (const cx of [-4.8, 4.8]) {
+      this.addBox(this.siteGroup, cx, 0.12, 14.9, 0.48, 4.08, 0.48, this.mats.slate);
     }
-    // Glowing warm lobby glass arrival vestibule inside podium front
-    this.addBox(this.siteGroup, 0, 0.68, 8.05, 7.2, 3.05, 0.14, this.mats.glass, { castShadow: false });
-    this.addBox(this.siteGroup, 0, 3.45, 7.6, 6.8, 0.18, 0.18, this.mats.facadeGlow, { castShadow: false });
-    // Courtyard manicured hedge border strips
-    for (const s of [-1, 1]) {
-      this.addBox(this.siteGroup, s * 8.4, 0.4, 15.1, 8.8, 0.38, 0.42, this.mats.grass);
+    // Radiant golden-lit arrival lobby interior backdrop (clearly silhouettes drop-off car like Image 2)
+    const lobbyBackGlow = new THREE.MeshStandardMaterial({
+      color: "#ffe9c4",
+      emissive: "#ffb862",
+      emissiveIntensity: 1.85,
+      roughness: 0.45,
+    });
+    this.addBox(this.siteGroup, 0, 0.2, 9.5, 9.8, 3.9, 0.35, lobbyBackGlow, { castShadow: false });
+    this.addBox(this.siteGroup, 0, 0.2, 9.9, 9.8, 3.9, 0.12, this.mats.glass, { castShadow: false });
+    const vestibuleMullions: { x: number; yBase: number; z: number }[] = [];
+    for (let vx = -4.5; vx <= 4.5; vx += 1.5) {
+      vestibuleMullions.push({ x: vx, yBase: 0.2, z: 10.02 });
     }
-    // Warm pathway bollards along arrival steps
-    for (const bx of [-4.2, 4.2]) {
-      for (const bz of [16.8, 13.6]) {
-        this.addBox(this.siteGroup, bx, 0.12, bz, 0.12, 0.72, 0.12, this.mats.slate);
-        this.addBox(this.siteGroup, bx, 0.84, bz, 0.14, 0.08, 0.14, this.mats.warmGlow, { castShadow: false });
-      }
+    this.addInstancedBoxes(this.siteGroup, vestibuleMullions, 0.1, 3.9, 0.18, this.mats.slate);
+
+    // Two-Story Biophilic Clubhouse Podium Wings (Right Pavilion + Left Gallery Wing framing tower base)
+    const podiumGlow = new THREE.MeshStandardMaterial({
+      color: "#ffdcb0",
+      emissive: "#ffa84d",
+      emissiveIntensity: 1.15,
+      roughness: 0.4,
+    });
+    // Left landscaped gallery podium wing
+    this.addBox(this.siteGroup, -15.5, 0.12, 10.4, 15.6, 4.15, 6.2, this.mats.stone, { addWire: true });
+    this.addBox(this.siteGroup, -15.5, 0.2, 13.55, 14.8, 3.7, 0.12, podiumGlow, { castShadow: false });
+    this.addBox(this.siteGroup, -15.5, 4.25, 10.4, 16.0, 0.42, 6.6, this.mats.slate);
+    const leftSlats: { x: number; yBase: number; z: number }[] = [];
+    for (let lx = -22.5; lx <= -8.5; lx += 0.48) {
+      leftSlats.push({ x: lx, yBase: 0.2, z: 13.68 });
+    }
+    this.addInstancedBoxes(this.siteGroup, leftSlats, 0.09, 4.05, 0.2, this.mats.woodLight);
+
+    // Right double-height angled glass & concrete Clubhouse Pavilion (matching right wing silhouette in Image 2)
+    const rightWing = new THREE.Group();
+    rightWing.position.set(17.8, 0.12, 11.4);
+    rightWing.rotation.y = -0.22;
+    this.addBox(rightWing, 0, 0, 0, 16.4, 5.6, 6.8, this.mats.slate, { addWire: true });
+    this.addBox(rightWing, 0, 5.6, 0.2, 17.0, 0.85, 7.2, this.mats.stone);
+    this.addBox(rightWing, 0, 0.25, 3.44, 15.6, 5.1, 0.14, podiumGlow, { castShadow: false });
+    this.addBox(rightWing, 0, 0.25, 3.56, 15.6, 5.1, 0.08, this.mats.glass, { castShadow: false });
+    const rightSlats: { x: number; yBase: number; z: number }[] = [];
+    for (let rx = -7.2; rx <= 7.2; rx += 0.65) {
+      rightSlats.push({ x: rx, yBase: 0.2, z: 3.68 });
+    }
+    this.addInstancedBoxes(rightWing, rightSlats, 0.1, 5.4, 0.24, this.mats.teak);
+    // Cascading hanging ivy curtains from right clubhouse overhang
+    const vineMat = new THREE.MeshStandardMaterial({
+      map: this.textures.grassColor,
+      color: "#3d5e31",
+      roughness: 0.88,
+    });
+    const vineCurtain: { x: number; yBase: number; z: number }[] = [];
+    for (let vx = -7.4; vx <= 7.4; vx += 0.72) {
+      const drop = 1.4 + (Math.abs(Math.sin(vx * 1.7)) * 1.6);
+      vineCurtain.push({ x: vx, yBase: 5.6 - drop, z: 3.82 });
+    }
+    this.addInstancedBoxes(rightWing, vineCurtain, 0.44, 1.9, 0.18, vineMat, { castShadow: false });
+    this.siteGroup.add(rightWing);
+
+    // Podium Hanging Vines across Center & Left Fascia + Lush Perimeter Screening Trees (hiding horizon)
+    const frontVines: { x: number; yBase: number; z: number }[] = [];
+    for (let vx = -22; vx <= -6; vx += 0.8) {
+      const drop = 1.2 + Math.abs(Math.cos(vx * 1.3)) * 1.3;
+      frontVines.push({ x: vx, yBase: 4.25 - drop, z: 13.78 });
+    }
+    this.addInstancedBoxes(this.siteGroup, frontVines, 0.52, 1.65, 0.18, vineMat, { castShadow: false });
+
+    // Dense Podium Rooftop Garden Trees & Side Framing Botanical Masses
+    for (let j = 0; j < 7; j++) {
+      this.addTree(this.siteGroup, -19.5 + j * 3.1, 4.55, 11.2 + (j % 2) * 1.1, 2.8 + (j % 3) * 0.6, j);
+    }
+    for (let j = 0; j < 5; j++) {
+      this.addTree(this.siteGroup, 9.2 + j * 3.2, 5.2, 10.6 + (j % 2) * 1.2, 3.0 + (j % 2) * 0.7, j + 2);
+    }
+    // Outer left & right ground trees closing the peripheral horizon cleanly
+    for (const [tx, tz, h, s] of [
+      [-26.5, 11.5, 6.2, 1], [-24.0, 15.8, 5.4, 2], [-28.5, 4.2, 7.0, 3], [-21.5, 6.8, 5.8, 4],
+      [28.5, 11.0, 6.8, 2], [26.0, 16.5, 5.6, 1], [31.0, 5.0, 7.2, 3], [22.0, -9.0, 6.4, 4],
+      [-14.8, -13.6, 5.8, 1], [-6.0, -14.0, 6.2, 2], [6.0, -14.0, 6.0, 3], [14.8, -13.6, 5.8, 4],
+    ]) {
+      this.addTree(this.siteGroup, tx, -0.25, tz, h, s);
     }
 
-    // Botanical lawns & perimeter trees
-    for (const s of [-1, 1]) {
-      this.addBox(this.siteGroup, s * 8.4, 0.12, 13.4, 9.0, 0.28, 3.8, this.mats.grass);
-      for (let j = 0; j < 4; j++) {
-        this.addTree(this.siteGroup, s * (5.2 + j * 2.3), 0.38, 13.2 + (j % 2) * 0.9, 3.2 + (j % 3) * 0.8, j);
-      }
-      for (let j = 0; j < 7; j++) {
-        this.addTree(this.siteGroup, -14.8 + j * 4.9, 0.12, s === 1 ? -13.6 : -12.0, 3.8 + (j % 3) * 0.9, j + 1);
-      }
-      for (let j = 0; j < 5; j++) {
-        this.addTree(this.siteGroup, -15.4 + (j % 2) * 1.6, 0.12, -8.5 + j * 4.3, 4.1 + (j % 2) * 1.1, j + 2);
-      }
-    }
-
-    // 20.8m Horizon Lap Pool (East side x = 15.47, z = 2) with Real-Time Planar Reflection + Shaded Teak Cabana
-    this.addBox(this.siteGroup, 15.47, 0.12, 2.0, 4.9, 0.14, 21.8, this.mats.slab, { addWire: true });
-    const poolReflector = new Reflector(new THREE.PlaneGeometry(3.86, 20.72), {
+    // 20.8m Horizon Lap Pool (East side x = 15.47, z = -1) with Real-Time Planar Reflection
+    this.addBox(this.siteGroup, 15.47, 0.12, -1.0, 4.9, 0.14, 17.5, this.mats.slab, { addWire: true });
+    const poolReflector = new Reflector(new THREE.PlaneGeometry(3.86, 16.6), {
       color: 0x3b829c,
       textureWidth: 512,
       textureHeight: 512,
@@ -1425,46 +1461,34 @@ export class AranyaWebGLScene {
       multisample: 0,
     });
     poolReflector.rotation.x = -Math.PI / 2;
-    poolReflector.position.set(15.47, 0.275, 2.0);
+    poolReflector.position.set(15.47, 0.275, -1.0);
     poolReflector.visible = false;
     this.siteGroup.add(poolReflector);
     this.reflectors.push(poolReflector);
-    this.addBox(this.siteGroup, 15.47, 0.262, 2.0, 3.9, 0.025, 20.8, this.mats.water, { castShadow: false });
-    // Poolside upholstered loungers + subtle underwater pool LED trim
-    this.addBox(this.siteGroup, 13.56, 0.22, 2.0, 0.06, 0.06, 20.6, this.mats.warmGlow, { castShadow: false });
-    for (const lz of [-4.5, -1.5, 1.5, 5.5]) {
+    this.addBox(this.siteGroup, 15.47, 0.262, -1.0, 3.9, 0.025, 16.7, this.mats.water, { castShadow: false });
+    this.addBox(this.siteGroup, 13.56, 0.22, -1.0, 0.06, 0.06, 16.5, this.mats.warmGlow, { castShadow: false });
+    for (const lz of [-6.0, -3.0, 0.0, 3.0]) {
       this.addBox(this.siteGroup, 13.0, 0.22, lz, 0.78, 0.18, 1.92, this.mats.teak);
       this.addRoundedBox(this.siteGroup, 13.0, 0.4, lz, 0.72, 0.09, 1.84, this.mats.fabricSand, 0.04);
-      this.addRoundedBox(this.siteGroup, 13.0, 0.49, lz - 0.68, 0.7, 0.14, 0.42, this.mats.slab, 0.05, {
-        rotX: 0.32,
-      });
     }
-    // Poolside deck cabana pergola
-    for (const pz of [-5.8, -1.2]) {
-      for (const px of [17.7, 19.6]) {
-        this.addBox(this.siteGroup, px, 0.22, pz, 0.18, 2.6, 0.18, this.mats.teak);
-      }
-    }
-    this.addBox(this.siteGroup, 18.65, 2.82, -3.5, 2.35, 0.16, 5.1, this.mats.woodLight);
 
-    // Ground floor arrival podium (y = 0.2 .. 4.2m)
+    // Ground floor arrival podium core (y = 0.2 .. 4.2m)
     this.addBox(this.siteGroup, 0, 0.2, 0, 25, 0.48, 21, this.mats.stone, { addWire: true });
     this.addBox(this.siteGroup, 0, 0.68, 0, 21, 3.52, 15.9, this.mats.slate);
-      // Podium colonnade & instanced timber vertical louvers
-      const podiumLouverPositions: { x: number; yBase: number; z: number }[] = [];
-      for (const s of [-1, 1]) {
-        this.addBox(this.siteGroup, 0, 3.31, s * 10.5, 8.8, 0.32, 4.4, this.mats.stone);
-        for (let j = -3; j <= 3; j++) {
-          this.addBox(this.siteGroup, j * 3.8, 0.68, s * 9.42, 0.62, 3.52, 0.63, this.mats.stone);
-        }
-        for (let j = -2; j <= 2; j++) {
-          this.addBox(this.siteGroup, s * 11.37, 0.68, j * 3.5, 0.58, 3.52, 0.58, this.mats.stone);
-        }
-        for (let j = -9; j <= 9; j += 2) {
-          podiumLouverPositions.push({ x: j, yBase: 0.68, z: s * 8.03 });
-        }
+    const podiumLouverPositions: { x: number; yBase: number; z: number }[] = [];
+    for (const s of [-1, 1]) {
+      this.addBox(this.siteGroup, 0, 3.31, s * 10.5, 8.8, 0.32, 4.4, this.mats.stone);
+      for (let j = -3; j <= 3; j++) {
+        this.addBox(this.siteGroup, j * 3.8, 0.68, s * 9.42, 0.62, 3.52, 0.63, this.mats.stone);
       }
-      this.addInstancedBoxes(this.siteGroup, podiumLouverPositions, 0.1, 3.52, 0.16, this.mats.woodLight);
+      for (let j = -2; j <= 2; j++) {
+        this.addBox(this.siteGroup, s * 11.37, 0.68, j * 3.5, 0.58, 3.52, 0.58, this.mats.stone);
+      }
+      for (let j = -9; j <= 9; j += 2) {
+        podiumLouverPositions.push({ x: j, yBase: 0.68, z: s * 8.03 });
+      }
+    }
+    this.addInstancedBoxes(this.siteGroup, podiumLouverPositions, 0.1, 3.52, 0.16, this.mats.woodLight);
   }
 
   private buildTowerFloors() {
@@ -1498,18 +1522,20 @@ export class AranyaWebGLScene {
       const transomInst: { x: number; yBase: number; z: number }[] = [];
 
       for (const s of [-1, 1]) {
-        // Long glass facade band + subtle warm inhabited ceiling-glow strips visible through glass
+        // Long glass facade band + warm interior illumination glow on every inhabited residence bay
         this.addBox(fg, 0, 0.34, s * 8.53, 23.2, 2.48, 0.08, this.mats.glass, {
           castShadow: false,
           userData: { floor: i },
         });
         for (const u of [-1, 1]) {
-          // Warm interior soffit reveal behind alternating corner apartments
-          if ((i + (u > 0 ? 1 : 0)) % 2 === 0) {
-            this.addBox(fg, u * 6.5, 2.48, s * 8.46, 8.2, 0.14, 0.06, this.mats.facadeGlow, {
-              castShadow: false,
-            });
-          }
+          // Warm interior apartment lighting glow behind glass curtain wall
+          this.addBox(fg, u * 6.5, 0.55, s * 8.38, 8.8, 2.05, 0.06, this.mats.facadeGlow, {
+            castShadow: false,
+          });
+          // Monumental vertical limestone frame wing piers along outer tower corners (matching Image 2 frame)
+          this.addBox(fg, u * 11.75, 0, s * 9.15, 0.92, FLOOR_HEIGHT, 2.2, this.mats.stone, {
+            userData: { floor: i },
+          });
         }
         transomInst.push({ x: 0, yBase: 1.56, z: s * 8.55 });
         // Instanced vertical travertine mullions
@@ -1598,19 +1624,28 @@ export class AranyaWebGLScene {
     this.addBox(this.roofGroup, 0, 0.42, 0, 24.55, 0.06, 20.55, this.mats.slate, { castShadow: false });
     const deckY = 0.48;
     this.addBox(this.roofGroup, 0, deckY, 0, 23.4, 0.05, 19.4, this.mats.balconyTile, { castShadow: false });
-    // Sky-lounge central timber deck + glass pavilion + crown light halo
-    this.addBox(this.roofGroup, 0, deckY, 0, 5.44, 2.65, 8.24, this.mats.stone, { addWire: true });
-    this.addBox(this.roofGroup, 0, deckY + 0.3, 0, 5.52, 1.85, 7.6, this.mats.glass, { castShadow: false });
-    this.addBox(this.roofGroup, 0, deckY + 2.65, 0, 5.84, 0.28, 8.6, this.mats.slab, { addWire: true });
-    this.addBox(this.roofGroup, 0, deckY + 2.58, 0, 5.6, 0.06, 8.3, this.mats.facadeGlow, { castShadow: false });
+    // Dark bronze monumental penthouse crown + central sky-lounge & garden pergola
+    const crownBronze = new THREE.MeshStandardMaterial({
+      color: "#2b221c",
+      roughness: 0.46,
+      metalness: 0.42,
+    });
+    this.addBox(this.roofGroup, 0, deckY, 0, 5.44, 3.25, 8.24, crownBronze, { addWire: true });
+    this.addBox(this.roofGroup, 0, deckY + 0.3, 0, 5.52, 2.25, 7.6, this.mats.glass, { castShadow: false });
+    this.addBox(this.roofGroup, 0, deckY + 3.25, 0, 6.2, 0.34, 9.2, crownBronze, { addWire: true });
+    this.addBox(this.roofGroup, 0, deckY + 3.16, 0, 5.8, 0.08, 8.5, this.mats.facadeGlow, { castShadow: false });
 
     const rafterInst: { x: number; yBase: number; z: number }[] = [];
     for (const s of [-1, 1]) {
-      this.addBox(this.roofGroup, 0, deckY, 9.96 * s, 24.45, 0.74, 0.25, this.mats.slab);
+      this.addBox(this.roofGroup, 0, deckY, 9.96 * s, 24.45, 0.74, 0.25, crownBronze);
       this.addBox(this.roofGroup, 0, deckY + 0.74, 9.96 * s, 24.48, 0.06, 0.29, this.mats.chrome, { castShadow: false });
-      this.addBox(this.roofGroup, 12 * s, deckY, 0, 0.25, 0.74, 20, this.mats.slab);
+      this.addBox(this.roofGroup, 12 * s, deckY, 0, 0.25, 0.74, 20, crownBronze);
       this.addBox(this.roofGroup, 12 * s, deckY + 0.74, 0, 0.29, 0.06, 20.04, this.mats.chrome, { castShadow: false });
       this.addBox(this.roofGroup, 0, deckY, s * 9.22, 22.0, 0.55, 0.95, this.mats.grass);
+      // Rooftop garden shrubs/trees crowning parapet silhouette
+      for (const tx of [-9.4, -4.8, 4.8, 9.4]) {
+        this.addTree(this.roofGroup, tx, deckY + 0.45, s * 8.4, 2.4, Math.abs(Math.round(tx)));
+      }
       // Rooftop warm deck floor under pergolas + sunbeds
       this.addBox(this.roofGroup, 7.4 * s, deckY + 0.04, 0, 5.6, 0.06, 11.4, this.mats.teak, { castShadow: false });
       for (const lz of [-3.2, 0, 3.2]) {
@@ -1618,12 +1653,12 @@ export class AranyaWebGLScene {
       }
       for (const u of [-1, 1]) {
         for (const k of [-1, 1]) {
-          this.addBox(this.roofGroup, 7.4 * s + u * 2.85, deckY, k * 5.86, 0.23, 2.65, 0.23, this.mats.teak);
+          this.addBox(this.roofGroup, 7.4 * s + u * 2.85, deckY, k * 5.86, 0.23, 2.85, 0.23, crownBronze);
         }
-        this.addBox(this.roofGroup, 7.4 * s + u * 2.85, deckY + 2.58, 0, 0.25, 0.23, 12.3, this.mats.teak);
+        this.addBox(this.roofGroup, 7.4 * s + u * 2.85, deckY + 2.78, 0, 0.25, 0.23, 12.3, crownBronze);
       }
       for (let j = 0; j < 19; j++) {
-        rafterInst.push({ x: 7.4 * s, yBase: deckY + 2.79, z: -5.6 + j * 0.62 });
+        rafterInst.push({ x: 7.4 * s, yBase: deckY + 2.98, z: -5.6 + j * 0.62 });
       }
     }
     this.addInstancedBoxes(this.roofGroup, rafterInst, 6.4, 0.2, 0.26, this.mats.woodLight);
@@ -1654,6 +1689,7 @@ export class AranyaWebGLScene {
       if (!combined) continue;
 
       const source = meshes[0];
+      combined.computeBoundsTree();
       const mesh = new THREE.Mesh(combined, source.material);
       mesh.castShadow = source.castShadow;
       mesh.receiveShadow = source.receiveShadow;
@@ -2353,8 +2389,8 @@ export class AranyaWebGLScene {
     const p = SUN_PRESETS[key];
     const light = LIGHTING[key];
     const indoor = this.mode >= 2;
-    const altitude = key === "golden" ? 0.175 : key === "dusk" ? 0.42 : p.e;
-    const azimuth = key === "golden" ? 0.92 : p.a;
+    const altitude = key === "golden" ? 0.095 : key === "dusk" ? 0.42 : p.e;
+    const azimuth = key === "golden" ? -0.74 : p.a;
     const offset = new THREE.Vector3(
       Math.sin(azimuth) * Math.cos(altitude),
       Math.sin(altitude),
@@ -2367,7 +2403,7 @@ export class AranyaWebGLScene {
     this.hemiLight.groundColor.set(indoor ? "#d6be9b" : key === "golden" ? "#6d5742" : "#757863");
     this.hemiLight.intensity = light.skyPower + (indoor ? 0.24 : 0);
     this.fillLight.intensity = indoor ? 0.22 : key === "dusk" ? 0.1 : 0.16;
-    this.bounceLight.intensity = indoor ? 0.2 : key === "golden" ? 0.15 : 0.1;
+    this.bounceLight.intensity = indoor ? 0.2 : key === "golden" ? 0.22 : 0.1;
     this.renderer.toneMappingExposure = light.exposure;
 
     const outdoorHdr = this.environments.get(key);
@@ -2375,30 +2411,21 @@ export class AranyaWebGLScene {
     this.scene.environment = activeEnv;
     this.scene.environmentIntensity = indoor ? (key === "dusk" ? 0.36 : 0.56) : light.envPower;
 
-    // Show photographic HDRI sky clouds directly as background (e.g. Image 2 sunset HDRI) once loaded
-    if (outdoorHdr && this.renderMode !== "blueprint") {
-      this.scene.background = outdoorHdr;
-      this.scene.backgroundRotation.set(0, key === "golden" ? 2.55 : 0.4, 0);
-      this.scene.backgroundBlurriness = indoor ? 0.04 : 0;
-      this.scene.backgroundIntensity =
-        key === "dusk" ? 0.28 : key === "golden" ? 0.46 : key === "morning" ? 0.62 : 0.72;
-      this.skyDome.visible = false;
-    } else {
-      this.scene.background = new THREE.Color(light.horizon);
-      this.skyDome.visible = true;
-    }
+    // Render crisp high-resolution GLSL volumetric sunset cloud sky while keeping HDRI IBL reflections
+    this.scene.background = new THREE.Color(light.horizon);
+    this.skyDome.visible = this.renderMode !== "blueprint";
 
     if (this.scene.fog instanceof THREE.Fog) {
       this.scene.fog.color.set(key === "dusk" ? "#1e273d" : light.horizon);
-      this.scene.fog.near = indoor ? 120 : 102;
-      this.scene.fog.far = 245;
+      this.scene.fog.near = indoor ? 120 : 96;
+      this.scene.fog.far = 230;
     }
     this.skyUniforms.uSunDir.value.copy(offset);
     this.skyUniforms.uSkyTop.value.set(light.sky);
-    this.skyUniforms.uSkyMid.value.set(light.sky).lerp(new THREE.Color(light.horizon), 0.61);
+    this.skyUniforms.uSkyMid.value.set(light.sky).lerp(new THREE.Color(light.horizon), 0.56);
     this.skyUniforms.uHorizon.value.set(light.horizon);
-    this.skyUniforms.uCloudTint.value.set(key === "dusk" ? "#40475a" : key === "golden" ? "#f2c29d" : "#f1eee4");
-    this.skyUniforms.uSunColor.value.set(light.sun).multiplyScalar(key === "dusk" ? 0.08 : 0.68);
+    this.skyUniforms.uCloudTint.value.set(key === "dusk" ? "#3b4358" : key === "golden" ? "#f9d29c" : "#f1eee4");
+    this.skyUniforms.uSunColor.value.set(light.sun).multiplyScalar(key === "dusk" ? 0.12 : key === "golden" ? 1.15 : 0.72);
     this.mats.facadeGlow.emissiveIntensity = light.facade;
     this.mats.warmGlow.emissiveIntensity = key === "dusk" ? 2.6 : key === "golden" ? 2.3 : 0.72;
     this.interiorLights.forEach((lamp) => {
@@ -2462,10 +2489,10 @@ export class AranyaWebGLScene {
       { az: number; el: number; dist: number; target: THREE.Vector3 }
     > = {
       aerial: {
-        az: 0.62,
-        el: 0.08,
+        az: 0.34,
+        el: -0.21,
         dist: this.overviewDistance(),
-        target: new THREE.Vector3(0, 21.8, 0),
+        target: new THREE.Vector3(0, 18.2, 5),
       },
       podium: {
         az: 0.28,
@@ -2560,7 +2587,7 @@ export class AranyaWebGLScene {
       this.camera.fov = this.camera.aspect < 1 ? 68 : 59;
       this.camera.updateProjectionMatrix();
     } else {
-      this.camera.fov = 42;
+      this.camera.fov = mode === 0 ? 48 : 42;
       this.camera.updateProjectionMatrix();
     }
 
@@ -2621,9 +2648,9 @@ export class AranyaWebGLScene {
     let destDist: number;
 
     if (mode === 0) {
-      destTarget = new THREE.Vector3(0, 21.8, 0);
-      destAz = 0.62;
-      destEl = 0.08;
+      destTarget = new THREE.Vector3(0, 18.2, 5);
+      destAz = 0.34;
+      destEl = -0.21;
       destDist = this.overviewDistance();
     } else if (mode === 1) {
       destTarget = new THREE.Vector3(0, floorY + 0.5, 0);
@@ -2676,7 +2703,7 @@ export class AranyaWebGLScene {
     this.orbit.azimuth += dAz;
     this.orbit.elevation = clamp(
       this.orbit.elevation + dEl,
-      this.mode === 0 ? 0.08 : 0.32,
+      this.mode === 0 ? -0.26 : 0.32,
       this.mode === 0 ? 1.18 : 1.48
     );
     this.updateOrbitCamera(0);
@@ -2819,7 +2846,7 @@ export class AranyaWebGLScene {
   }
 
   private overviewDistance() {
-    return 78 * Math.max(1, 0.96 / this.camera.aspect);
+    return 52 * Math.max(1, 0.96 / this.camera.aspect);
   }
 
   private updateOrbitCamera(dtSec: number) {
@@ -2846,7 +2873,8 @@ export class AranyaWebGLScene {
 
     const { azimuth, elevation, distance, target } = this.orbit;
     const cx = target.x + Math.sin(azimuth) * Math.cos(elevation) * distance;
-    const cy = target.y + Math.sin(elevation) * distance;
+    let cy = target.y + Math.sin(elevation) * distance;
+    if (this.mode === 0) cy = Math.max(2.2, cy);
     const cz = target.z + Math.cos(azimuth) * Math.cos(elevation) * distance;
 
     this.camera.position.set(cx, cy, cz);
