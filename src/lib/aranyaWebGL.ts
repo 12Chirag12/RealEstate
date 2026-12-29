@@ -1,11 +1,18 @@
 import * as THREE from "three";
+import { computeBoundsTree, disposeBoundsTree, acceleratedRaycast } from "three-mesh-bvh";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
+import { DRACOLoader } from "three/examples/jsm/loaders/DRACOLoader.js";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
+import { HDRLoader } from "three/examples/jsm/loaders/HDRLoader.js";
 import { EffectComposer } from "three/examples/jsm/postprocessing/EffectComposer.js";
 import { OutputPass } from "three/examples/jsm/postprocessing/OutputPass.js";
 import { SMAAPass } from "three/examples/jsm/postprocessing/SMAAPass.js";
 import { N8AOPass } from "n8ao";
+
+THREE.BufferGeometry.prototype.computeBoundsTree = computeBoundsTree;
+THREE.BufferGeometry.prototype.disposeBoundsTree = disposeBoundsTree;
+THREE.Mesh.prototype.raycast = acceleratedRaycast;
 import { type RenderMode, type SolarPresetKey } from "@/data/residences";
 import { SUN_PRESETS } from "@/lib/aranyaEngine";
 import { createPbrTextureSet, type AranyaTextureSet } from "@/lib/aranyaTextures";
@@ -128,11 +135,27 @@ export class AranyaWebGLScene {
   private camera: THREE.PerspectiveCamera;
   private envRT: THREE.WebGLRenderTarget;
   private skyDome: THREE.Mesh;
+  private skyUniforms: {
+    uSkyTop: { value: THREE.Color };
+    uSkyMid: { value: THREE.Color };
+    uHorizon: { value: THREE.Color };
+    uCloudTint: { value: THREE.Color };
+    uSunColor: { value: THREE.Color };
+    uSunDir: { value: THREE.Vector3 };
+  };
   private sunLight: THREE.DirectionalLight;
   private hemiLight: THREE.HemisphereLight;
   private fillLight: THREE.DirectionalLight;
   private interiorLights: THREE.PointLight[] = [];
 
+  private dracoLoader: DRACOLoader;
+  private environments = new Map<SolarPresetKey, THREE.DataTexture>();
+  private loadingEnvironments = new Set<SolarPresetKey>();
+  private sunPreset: SolarPresetKey = "noon";
+  private glowMaterials: THREE.MeshStandardMaterial[] = [];
+  private glbMaterials = new Set<THREE.Material>();
+  private glbGeometries = new Set<THREE.BufferGeometry>();
+  private groundApronMat: THREE.MeshStandardMaterial | null = null;
   private gltfAssets = new Map<GlbAssetKey, THREE.Group>();
   private interiorTheme: InteriorTheme = "oak-sage";
 
@@ -227,8 +250,9 @@ export class AranyaWebGLScene {
       alpha: false,
       powerPreference: "high-performance",
     });
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
     this.renderer.shadowMap.enabled = true;
+    this.renderer.shadowMap.autoUpdate = false;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.04;
@@ -253,13 +277,74 @@ export class AranyaWebGLScene {
 
     this.textures = createPbrTextureSet();
 
-    // Soft atmospheric coastal sky dome visible out apartment windows & around block
+    // Volumetric atmospheric cloud dome rendered cleanly behind the Blender tower
+    this.skyUniforms = {
+      uSkyTop: { value: new THREE.Color("#dbeafe") },
+      uSkyMid: { value: new THREE.Color("#edf2fa") },
+      uHorizon: { value: new THREE.Color("#f3f6fc") },
+      uCloudTint: { value: new THREE.Color("#ffffff") },
+      uSunColor: { value: new THREE.Color("#fff5df") },
+      uSunDir: { value: new THREE.Vector3(-0.4, 0.5, 0.7).normalize() },
+    };
     this.skyDome = new THREE.Mesh(
-      new THREE.SphereGeometry(285, 32, 20),
-      new THREE.MeshBasicMaterial({
-        map: this.textures.skyTextures.noon,
+      new THREE.SphereGeometry(285, 36, 24),
+      new THREE.ShaderMaterial({
+        uniforms: this.skyUniforms,
         side: THREE.BackSide,
+        depthWrite: false,
         fog: false,
+        vertexShader: /* glsl */ `
+          varying vec3 vDir;
+          void main() {
+            vDir = normalize(position);
+            gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+          }
+        `,
+        fragmentShader: /* glsl */ `
+          uniform vec3 uSkyTop;
+          uniform vec3 uSkyMid;
+          uniform vec3 uHorizon;
+          uniform vec3 uCloudTint;
+          uniform vec3 uSunColor;
+          uniform vec3 uSunDir;
+          varying vec3 vDir;
+
+          float hash21(vec2 p) {
+            p = fract(p * vec2(123.34, 456.21));
+            p += dot(p, p + 45.32);
+            return fract(p.x * p.y);
+          }
+          float noise2(vec2 p) {
+            vec2 i = floor(p); vec2 f = fract(p);
+            f = f * f * (3.0 - 2.0 * f);
+            return mix(mix(hash21(i), hash21(i + vec2(1.0, 0.0)), f.x),
+                       mix(hash21(i + vec2(0.0, 1.0)), hash21(i + vec2(1.0, 1.0)), f.x), f.y);
+          }
+          float fbm(vec2 p) {
+            float v = 0.0; float a = 0.5;
+            mat2 m = mat2(0.8, -0.6, 0.6, 0.8);
+            for (int i = 0; i < 4; i++) { v += a * noise2(p); p = m * p * 2.03 + vec2(11.3, 7.1); a *= 0.5; }
+            return v;
+          }
+          void main() {
+            vec3 dir = normalize(vDir);
+            float h = clamp(dir.y, 0.0, 1.0);
+            vec3 sunDir = normalize(uSunDir);
+            float sunAmt = max(dot(dir, sunDir), 0.0);
+            vec3 col = mix(uHorizon, uSkyMid, smoothstep(0.0, 0.28, h));
+            col = mix(col, uSkyTop, smoothstep(0.22, 0.82, h));
+            col += uSunColor * (pow(sunAmt, 5.0) * 0.25 + pow(sunAmt, 36.0) * 0.35 + pow(sunAmt, 240.0) * 0.7);
+            if (dir.y > 0.02) {
+              vec2 uv = dir.xz / (dir.y + 0.18);
+              float d = smoothstep(0.45, 0.82, fbm(uv * 0.45) * 0.66 + fbm(uv * 1.1) * 0.44);
+              vec3 cCol = mix(uSkyMid * 0.96, uCloudTint, 0.65) + uSunColor * pow(sunAmt, 3.5) * 0.22;
+              col = mix(col, cCol, d * smoothstep(0.02, 0.18, dir.y) * 0.65);
+            }
+            gl_FragColor = vec4(col, 1.0);
+            #include <tonemapping_fragment>
+            #include <colorspace_fragment>
+          }
+        `,
       })
     );
     this.scene.add(this.skyDome);
@@ -477,15 +562,30 @@ export class AranyaWebGLScene {
     this.floorHighlightMesh.add(ringWire);
     this.scene.add(this.floorHighlightMesh);
 
-    this.buildSiteBlock();
-    this.buildTowerFloors();
-    this.buildRooftopPergola();
+    this.dracoLoader = new DRACOLoader();
+    this.dracoLoader.setDecoderPath("/draco/");
+
+    // Pre-allocate clickable floor containers & load architectural Blender GLB model
+    for (let i = 1; i <= 12; i++) {
+      const fg = new THREE.Group();
+      fg.userData.floor = i;
+      this.towerFloors.push(fg);
+      this.scene.add(fg);
+    }
+
+    this.groundApronMat = new THREE.MeshStandardMaterial({ color: "#dfe5ee", roughness: 0.96, metalness: 0.0 });
+    const apron = new THREE.Mesh(new THREE.CircleGeometry(240, 48), this.groundApronMat);
+    apron.rotation.x = -Math.PI / 2;
+    apron.position.y = -0.35;
+    apron.receiveShadow = true;
+    this.siteGroup.add(apron);
 
     this.scene.add(this.siteGroup);
     this.scene.add(this.roofGroup);
     this.scene.add(this.floorPlateGroup);
     this.scene.add(this.interiorWalkGroup);
 
+    this.loadBlenderBuilding("/models/aranya_building.glb");
     this.rebuildActiveFloorGeometry();
     this.setSunPreset("noon");
     this.setupPostProcessing(w, h);
@@ -503,13 +603,13 @@ export class AranyaWebGLScene {
       });
       const composer = new EffectComposer(this.renderer, rt);
       const n8ao = new N8AOPass(this.scene, this.camera, w, h);
-      n8ao.configuration.aoSamples = 16;
-      n8ao.configuration.denoiseSamples = 10;
-      n8ao.configuration.aoRadius = 1.45;
+      n8ao.configuration.aoSamples = 10;
+      n8ao.configuration.denoiseSamples = 6;
+      n8ao.configuration.aoRadius = 1.25;
       n8ao.configuration.distanceFalloff = 1.0;
-      n8ao.configuration.intensity = 2.95;
+      n8ao.configuration.intensity = 1.85;
       n8ao.configuration.gammaCorrection = false;
-      n8ao.configuration.halfRes = false;
+      n8ao.configuration.halfRes = true;
 
       const outputPass = new OutputPass();
       const smaaPass = new SMAAPass();
@@ -755,261 +855,143 @@ export class AranyaWebGLScene {
     parent.add(g);
   }
 
-  private buildSiteBlock() {
-    // Masterplan ground plane & subtle coastal horizon fade
-    const ground = new THREE.Mesh(
-      new THREE.CircleGeometry(280, 48),
-      new THREE.MeshStandardMaterial({ color: "#eef2f9", roughness: 0.96, metalness: 0.0 })
-    );
-    ground.rotation.x = -Math.PI / 2;
-    ground.position.y = -0.34;
-    ground.receiveShadow = true;
-    this.siteGroup.add(ground);
-
-    // Subtle 3D architectural grid on ground plane
-    const grid = new THREE.GridHelper(150, 38, 0x93c5fd, 0xdbeafe);
-    grid.position.y = -0.325;
-    const gridMats = Array.isArray(grid.material) ? grid.material : [grid.material];
-    gridMats.forEach((m) => {
-      m.transparent = true;
-      m.opacity = 0.28;
+  private loadEnvironment(preset: SolarPresetKey) {
+    if (this.environments.has(preset) || this.loadingEnvironments.has(preset)) return;
+    this.loadingEnvironments.add(preset);
+    const hdrMap: Record<SolarPresetKey, string> = {
+      morning: "/aranya-morning.hdr",
+      noon: "/aranya-daylight.hdr",
+      golden: "/aranya-golden.hdr",
+      dusk: "/aranya-night.hdr",
+    };
+    new HDRLoader().load(hdrMap[preset], (texture) => {
+      if (this.disposed) {
+        texture.dispose();
+        return;
+      }
+      texture.mapping = THREE.EquirectangularReflectionMapping;
+      this.environments.set(preset, texture);
+      if (this.sunPreset === preset) {
+        this.scene.environment = texture;
+        this.scene.environmentIntensity = preset === "dusk" ? 0.42 : preset === "golden" ? 0.65 : 0.72;
+      }
     });
-    this.siteGroup.add(grid);
-
-    // Surrounding urban block avenues & neighbor context silhouettes (subtle light porcelain pads)
-    this.addBox(this.siteGroup, 0, -0.33, 21.5, 96, 0.04, 6.2, this.mats.road, { castShadow: false });
-    this.addBox(this.siteGroup, 26, -0.33, 0, 6.2, 0.04, 72, this.mats.road, { castShadow: false });
-    const neighborMat = new THREE.MeshStandardMaterial({
-      color: "#e6ecf5",
-      roughness: 0.88,
-      transparent: true,
-      opacity: 0.82,
-    });
-    const neighborPads: [number, number, number, number, number][] = [
-      [-34, 16, 12, 10, 12],
-      [-35, -14, 14, 14, 14],
-      [38, -16, 13, 18, 13],
-      [38, 18, 11, 12, 12],
-      [0, -34, 24, 9, 12],
-    ];
-    for (const [nx, nz, nw, nh, nd] of neighborPads) {
-      this.addBox(this.siteGroup, nx, -0.32, nz, nw, nh, nd, neighborMat, { castShadow: false, addWire: true });
-      for (let ly = 3.2; ly < nh - 1; ly += 3.2) {
-        this.addBox(this.siteGroup, nx, -0.32 + ly, nz, nw + 0.14, 0.14, nd + 0.14, this.mats.slab, {
-          castShadow: false,
-        });
-      }
-    }
-
-    // Soft coastal hillside silhouettes along far eastern horizon
-    const hillMat = new THREE.MeshStandardMaterial({ color: "#dce6da", roughness: 0.96 });
-    for (const [hx, hz, hr] of [
-      [118, -32, 26],
-      [126, 18, 32],
-      [112, 62, 22],
-    ]) {
-      const hill = new THREE.Mesh(new THREE.ConeGeometry(hr, hr * 0.52, 8), hillMat);
-      hill.position.set(hx, hr * 0.22 - 0.34, hz);
-      this.siteGroup.add(hill);
-    }
-
-    // Site plinth ambient contact shadow & courtyard base
-    this.addContactShadow(this.siteGroup, 0, -0.326, 0, 44, 38);
-    this.addBox(this.siteGroup, 0, -0.32, 0, 36.6, 0.39, 31.6, this.mats.stone, { addWire: true });
-    this.addBox(this.siteGroup, 0, 0.07, 0, 35.8, 0.05, 30.8, this.mats.balconyTile, { castShadow: false });
-    this.addBox(this.siteGroup, 0, 0.12, 0, 27, 0.1, 23, this.mats.stone, { castShadow: false });
-
-    // Arrival stepped plaza stairs + Porte-Cochère architectural canopy (South front z = +15..+12)
-    for (let i = 0; i < 6; i++) {
-      this.addBox(
-        this.siteGroup,
-        0,
-        0.12 + i * 0.095,
-        15.1 - i * 0.64,
-        7.6,
-        0.11,
-        0.68,
-        this.mats.slab
-      );
-    }
-    this.addBox(this.siteGroup, 0, 3.85, 13.6, 8.8, 0.24, 4.4, this.mats.slab, { addWire: true });
-    this.addBox(this.siteGroup, 0, 4.09, 13.6, 7.6, 0.08, 3.6, this.mats.teak, { castShadow: false });
-    for (const cx of [-3.6, 3.6]) {
-      this.addBox(this.siteGroup, cx, 0.22, 15.2, 0.34, 3.65, 0.34, this.mats.slate);
-    }
-    // Two sleek architectural studio vehicles at arrival roundabout
-    this.addArchitecturalCar(this.siteGroup, -6.5, -0.31, 21.4, Math.PI / 2);
-    this.addArchitecturalCar(this.siteGroup, 8.2, -0.31, 21.6, -Math.PI / 2);
-
-    // Coastal palms flanking the arrival plaza & pool deck
-    this.addPalmTree(this.siteGroup, -5.8, 0.14, 16.4, 5.2, 1);
-    this.addPalmTree(this.siteGroup, 5.8, 0.14, 16.4, 5.6, 2);
-    this.addPalmTree(this.siteGroup, 18.8, 0.14, 8.8, 6.1, 3);
-    this.addPalmTree(this.siteGroup, 18.6, 0.14, -9.2, 5.4, 4);
-
-    // Warm pathway bollards along arrival steps
-    for (const bx of [-4.2, 4.2]) {
-      for (const bz of [16.8, 13.6]) {
-        this.addBox(this.siteGroup, bx, 0.12, bz, 0.12, 0.72, 0.12, this.mats.slate);
-        this.addBox(this.siteGroup, bx, 0.84, bz, 0.14, 0.08, 0.14, this.mats.warmGlow, { castShadow: false });
-      }
-    }
-
-    // Botanical lawns & perimeter trees
-    for (const s of [-1, 1]) {
-      this.addBox(this.siteGroup, s * 8.4, 0.12, 13.4, 9.0, 0.28, 3.8, this.mats.grass);
-      for (let j = 0; j < 4; j++) {
-        this.addTree(this.siteGroup, s * (5.2 + j * 2.3), 0.38, 13.2 + (j % 2) * 0.9, 3.2 + (j % 3) * 0.8, j);
-      }
-      for (let j = 0; j < 7; j++) {
-        this.addTree(this.siteGroup, -14.8 + j * 4.9, 0.12, s === 1 ? -13.6 : -12.0, 3.8 + (j % 3) * 0.9, j + 1);
-      }
-      for (let j = 0; j < 5; j++) {
-        this.addTree(this.siteGroup, -15.4 + (j % 2) * 1.6, 0.12, -8.5 + j * 4.3, 4.1 + (j % 2) * 1.1, j + 2);
-      }
-    }
-
-    // 20.8m Horizon Lap Pool (East side x = 15.47, z = 2) + Shaded Teak Cabana
-    this.addBox(this.siteGroup, 15.47, 0.12, 2.0, 4.9, 0.14, 21.8, this.mats.slab, { addWire: true });
-    this.addBox(this.siteGroup, 15.47, 0.25, 2.0, 3.9, 0.05, 20.8, this.mats.water, { castShadow: false });
-    // Poolside loungers
-    for (const lz of [-4.5, -1.5, 1.5, 5.5]) {
-      this.addBox(this.siteGroup, 13.2, 0.26, lz, 0.72, 0.24, 1.85, this.mats.slab);
-    }
-    // Poolside deck cabana pergola
-    for (const pz of [-5.8, -1.2]) {
-      for (const px of [17.7, 19.6]) {
-        this.addBox(this.siteGroup, px, 0.22, pz, 0.18, 2.6, 0.18, this.mats.teak);
-      }
-    }
-    this.addBox(this.siteGroup, 18.65, 2.82, -3.5, 2.35, 0.16, 5.1, this.mats.woodLight);
-
-    // Ground floor arrival podium (y = 0.2 .. 4.2m)
-    this.addBox(this.siteGroup, 0, 0.2, 0, 25, 0.48, 21, this.mats.stone, { addWire: true });
-    this.addBox(this.siteGroup, 0, 0.68, 0, 21, 3.52, 15.9, this.mats.slate);
-    for (const s of [-1, 1]) {
-      this.addBox(this.siteGroup, 0, 3.31, s * 10.5, 8.8, 0.32, 4.4, this.mats.stone);
-      for (let j = -3; j <= 3; j++) {
-        this.addBox(this.siteGroup, j * 3.8, 0.68, s * 9.42, 0.62, 3.52, 0.63, this.mats.stone);
-      }
-      for (let j = -2; j <= 2; j++) {
-        this.addBox(this.siteGroup, s * 11.37, 0.68, j * 3.5, 0.58, 3.52, 0.58, this.mats.stone);
-      }
-      for (let j = -9; j <= 9; j += 2) {
-        this.addBox(this.siteGroup, j, 0.68, s * 8.03, 0.1, 3.52, 0.16, this.mats.woodLight);
-      }
-    }
   }
 
-  private buildTowerFloors() {
-    for (let i = 1; i <= 12; i++) {
-      const fg = new THREE.Group();
-      const y = FLOOR_BASE_Y + (i - 1) * FLOOR_HEIGHT;
-      fg.position.y = y;
-      fg.userData.floor = i;
-
-      // Floor slab
-      const slabMesh = this.addBox(fg, 0, 0, 0, 24.5, 0.29, 20.5, this.mats.slab, {
-        userData: { floor: i },
-        addWire: true,
-      });
-      this.interactiveTowerMeshes.push(slabMesh);
-
-      // Core dark glass volume
-      const coreMesh = this.addBox(fg, 0, 0.29, 0, 23.98, 2.86, 16.98, this.mats.slate, {
-        userData: { floor: i },
-        addWire: true,
-      });
-      this.interactiveTowerMeshes.push(coreMesh);
-
-      for (const s of [-1, 1]) {
-        // Long glass facade band (optimized grouped glass panels)
-        this.addBox(fg, 0, 0.34, s * 8.53, 23.2, 2.48, 0.08, this.mats.glass, {
-          castShadow: false,
-          userData: { floor: i },
+  private loadBlenderBuilding(url: string) {
+    const loader = new GLTFLoader();
+    loader.setDRACOLoader(this.dracoLoader);
+    loader.load(url, (gltf) => {
+      if (this.disposed) {
+        gltf.scene.traverse((obj) => {
+          if (obj instanceof THREE.Mesh) {
+            obj.geometry?.dispose();
+            const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+            mats.forEach((m) => m?.dispose());
+          }
         });
-        // Mullions & vertical travertine fins
-        for (let j = -7; j <= 7; j += 2) {
-          this.addBox(fg, j * 1.48, 0.31, s * 8.57, 0.18, 2.82, 0.1, this.mats.stone, {
-            castShadow: false,
-            userData: { floor: i },
-          });
-        }
-        // Corner glass balconies
-        for (const u of [-1, 1]) {
-          this.addBox(fg, u * 6.48, 0.32, s * 9.94, 10.68, 0.86, 0.1, this.mats.glass, {
-            castShadow: false,
-            userData: { floor: i },
-          });
-          this.addBox(fg, u * 6.48, 1.17, s * 9.94, 10.72, 0.07, 0.13, this.mats.slate, {
-            userData: { floor: i },
-          });
-          this.addBox(fg, u * 11.91, 0.32, s * 9.22, 0.1, 0.86, 1.56, this.mats.glass, {
-            castShadow: false,
-            userData: { floor: i },
-          });
-          this.addBox(fg, u * 11.91, 1.17, s * 9.22, 0.13, 0.07, 1.58, this.mats.slate, {
-            userData: { floor: i },
-          });
-          this.addBox(fg, u * 8.62, 0.29, s * 9.17, 0.36, 2.86, 2.02, this.mats.stone, {
-            userData: { floor: i },
-          });
-          this.addBox(fg, u * 1.32, 0.29, s * 9.16, 0.24, 2.86, 2.04, this.mats.slab, {
-            userData: { floor: i },
-          });
-          // Balcony planter
-          const px = u * (i % 3 === 0 ? 9.95 : 3.04);
-          this.addBox(fg, px, 0.3, s * 9.7, 2.4, 0.56, 0.65, this.mats.stone, { castShadow: false });
-          this.addBox(fg, px, 0.86, s * 9.7, 2.1, 0.38, 0.45, this.mats.grass, { castShadow: false });
-        }
-        // Central Burma teak vertical louver spine
-        this.addBox(fg, 0, 0.28, s * 9.21, 2.38, 2.88, 1.45, this.mats.teak, {
-          userData: { floor: i },
-          addWire: true,
+        return;
+      }
+
+      const root = gltf.scene;
+      root.updateMatrixWorld(true);
+
+      const siteNode = root.getObjectByName("Site_Podium_Group");
+      const roofNode = root.getObjectByName("Roof_Penthouse_Group");
+      const floorNodes: { idx: number; node: THREE.Object3D }[] = [];
+      for (let i = 1; i <= 12; i++) {
+        const name = `Floor_${String(i).padStart(2, "0")}`;
+        const node = root.getObjectByName(name);
+        if (node) floorNodes.push({ idx: i, node });
+      }
+
+      const configureSubtree = (node: THREE.Object3D, floorIdx?: number) => {
+        node.traverse((obj) => {
+          if (!(obj instanceof THREE.Mesh)) return;
+          if (obj.geometry) {
+            this.glbGeometries.add(obj.geometry);
+            obj.geometry.computeBoundsTree?.();
+          }
+
+          const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+          let isGlassOrWater = false;
+          let isGlow = false;
+
+          for (const mat of mats) {
+            if (!(mat instanceof THREE.Material)) continue;
+            this.glbMaterials.add(mat);
+            const mName = mat.name || "";
+            if (mName.includes("Glass") || mName.includes("Water") || mName.includes("window_glass")) {
+              isGlassOrWater = true;
+              mat.transparent = true;
+              mat.depthWrite = false;
+              if (mat instanceof THREE.MeshStandardMaterial) {
+                mat.envMapIntensity = 1.35;
+              }
+            }
+            if (mName.includes("Glow") && mat instanceof THREE.MeshStandardMaterial) {
+              isGlow = true;
+              if (!this.glowMaterials.includes(mat)) {
+                this.glowMaterials.push(mat);
+              }
+            }
+          }
+
+          obj.castShadow = !isGlassOrWater && !isGlow;
+          obj.receiveShadow = !isGlow;
+
+          if (floorIdx !== undefined) {
+            obj.userData.floor = floorIdx;
+            if (!isGlassOrWater && !isGlow) {
+              this.interactiveTowerMeshes.push(obj);
+            }
+            if (
+              obj.geometry &&
+              (obj.name.endsWith("_Slab") || obj.name.endsWith("_Core"))
+            ) {
+              const edges = new THREE.LineSegments(
+                new THREE.EdgesGeometry(obj.geometry),
+                this.mats.cadEdge
+              );
+              edges.visible = this.renderMode === "blueprint";
+              obj.add(edges);
+              this.staticWireframeLines.push(edges);
+            }
+          } else if (
+            obj.geometry &&
+            (obj.name === "Site_Plinth" || obj.name === "Roof_Main_Slab")
+          ) {
+            const edges = new THREE.LineSegments(
+              new THREE.EdgesGeometry(obj.geometry),
+              this.mats.cadEdge
+            );
+            edges.visible = this.renderMode === "blueprint";
+            obj.add(edges);
+            this.staticWireframeLines.push(edges);
+          }
         });
-        for (let k = -4; k <= 4; k += 2) {
-          this.addBox(fg, k * 0.25, 0.29, s * 10.06, 0.11, 2.86, 0.24, this.mats.woodLight, {
-            castShadow: false,
-          });
+      };
+
+      if (siteNode) {
+        this.siteGroup.attach(siteNode);
+        configureSubtree(siteNode);
+      }
+      if (roofNode) {
+        this.roofGroup.attach(roofNode);
+        configureSubtree(roofNode);
+      }
+      for (const { idx, node } of floorNodes) {
+        const fg = this.towerFloors[idx - 1];
+        if (fg) {
+          fg.attach(node);
+          configureSubtree(node, idx);
         }
-        // East/West side walls & louver spines
-        this.addBox(fg, s * 12.02, 0.52, 0, 0.08, 2.24, 15.8, this.mats.glass, { castShadow: false });
-        for (const u of [-1, 1]) {
-          this.addBox(fg, s * 12.08, 0.29, u * 4.5, 0.3, 2.86, 1.61, this.mats.stone);
-          this.addBox(fg, s * 12.08, 0.29, u * 8.07, 0.3, 2.86, 0.93, this.mats.stone);
-        }
-        this.addBox(fg, s * 12.08, 0.29, 0, 0.29, 2.86, 2.96, this.mats.teak);
       }
 
-      this.towerFloors.push(fg);
-      this.scene.add(fg);
-    }
-  }
-
-  private buildRooftopPergola() {
-    const y = FLOOR_BASE_Y + 12 * FLOOR_HEIGHT;
-    this.roofGroup.position.y = y;
-
-    this.addBox(this.roofGroup, 0, 0, 0, 24.7, 0.47, 20.7, this.mats.slab, { addWire: true });
-    const deckY = 0.47;
-    this.addBox(this.roofGroup, 0, deckY, 0, 23.4, 0.05, 19.4, this.mats.balconyTile, { castShadow: false });
-    this.addBox(this.roofGroup, 0, deckY, 0, 5.44, 2.65, 8.24, this.mats.stone, { addWire: true });
-    this.addBox(this.roofGroup, 0, deckY + 2.65, 0, 5.78, 0.28, 8.5, this.mats.slab, { addWire: true });
-
-    for (const s of [-1, 1]) {
-      this.addBox(this.roofGroup, 0, deckY, 9.96 * s, 24.45, 0.74, 0.25, this.mats.slab);
-      this.addBox(this.roofGroup, 12 * s, deckY, 0, 0.25, 0.74, 20, this.mats.slab);
-      this.addBox(this.roofGroup, 0, deckY, s * 9.22, 22.0, 0.55, 0.95, this.mats.grass);
-      for (const u of [-1, 1]) {
-        for (const k of [-1, 1]) {
-          this.addBox(this.roofGroup, 7.4 * s + u * 2.85, deckY, k * 5.86, 0.23, 2.65, 0.23, this.mats.teak);
-        }
-        this.addBox(this.roofGroup, 7.4 * s + u * 2.85, deckY + 2.58, 0, 0.25, 0.23, 12.3, this.mats.teak);
-      }
-      for (let j = 0; j < 19; j++) {
-        this.addBox(this.roofGroup, 7.4 * s, deckY + 2.79, -5.6 + j * 0.62, 6.4, 0.2, 0.26, this.mats.woodLight);
-      }
-    }
+      this.syncVisibility();
+      this.setSunPreset(this.sunPreset);
+      this.renderer.shadowMap.needsUpdate = true;
+    });
   }
 
   private clearGroup(group: THREE.Group) {
@@ -1610,6 +1592,7 @@ export class AranyaWebGLScene {
     }
 
     this.syncVisibility();
+    this.renderer.shadowMap.needsUpdate = true;
   }
 
   private syncVisibility() {
@@ -1640,41 +1623,59 @@ export class AranyaWebGLScene {
   }
 
   public setSunPreset(preset: SolarPresetKey) {
+    this.sunPreset = preset;
+    this.loadEnvironment(preset);
     const p = SUN_PRESETS[preset];
     const radius = 64;
     const x = -Math.sin(p.a) * Math.cos(p.e) * radius;
-    const y = Math.max(14, Math.sin(p.e) * radius);
+    const y = Math.max(12, Math.sin(p.e) * radius);
     const z = Math.cos(p.a) * Math.cos(p.e) * radius;
     this.sunLight.position.set(x, y, z);
 
     const tint = new THREE.Color(p.tint[0], p.tint[1], p.tint[2]);
     this.sunLight.color.copy(tint);
-    this.sunLight.intensity = preset === "dusk" ? 1.05 : preset === "golden" ? 1.65 : 1.85;
-    this.hemiLight.intensity = preset === "dusk" ? 0.72 : 0.94;
+    this.sunLight.intensity = preset === "dusk" ? 0.55 : preset === "golden" ? 2.15 : preset === "morning" ? 1.85 : 2.1;
+    this.hemiLight.intensity = preset === "dusk" ? 0.38 : preset === "golden" ? 0.68 : 0.88;
+    this.renderer.toneMappingExposure = preset === "dusk" ? 0.94 : preset === "golden" ? 1.04 : 1.0;
 
-    const bgHex =
-      preset === "dusk"
-        ? "#e3eaf7"
-        : preset === "golden"
-        ? "#fbf4ea"
-        : preset === "morning"
-        ? "#f6f8fd"
-        : "#f3f6fc";
-    this.scene.background = new THREE.Color(bgHex);
+    const palette: Record<SolarPresetKey, { top: string; mid: string; horizon: string; cloud: string; sun: string; ground: string }> = {
+      morning: { top: "#7ba7cf", mid: "#d7e0eb", horizon: "#f4efe6", cloud: "#ffffff", sun: "#ffdfb4", ground: "#cad2c6" },
+      noon: { top: "#7eb0de", mid: "#dce8f7", horizon: "#f3f6fc", cloud: "#ffffff", sun: "#fff5df", ground: "#dfe5ee" },
+      golden: { top: "#42526a", mid: "#9e8170", horizon: "#f2bb77", cloud: "#ffd6a0", sun: "#ffbe73", ground: "#545b48" },
+      dusk: { top: "#101729", mid: "#232c44", horizon: "#364059", cloud: "#414a63", sun: "#96b0f0", ground: "#232934" },
+    };
+    const pal = palette[preset];
+    this.scene.background = new THREE.Color(pal.horizon);
     if (this.scene.fog instanceof THREE.Fog) {
-      this.scene.fog.color.set(bgHex);
+      this.scene.fog.color.set(pal.horizon);
     }
-    const skyMat = this.skyDome.material;
-    if (skyMat instanceof THREE.MeshBasicMaterial) {
-      skyMat.map = this.textures.skyTextures[preset];
-      skyMat.needsUpdate = true;
+    this.skyUniforms.uSkyTop.value.set(pal.top);
+    this.skyUniforms.uSkyMid.value.set(pal.mid);
+    this.skyUniforms.uHorizon.value.set(pal.horizon);
+    this.skyUniforms.uCloudTint.value.set(pal.cloud);
+    this.skyUniforms.uSunColor.value.set(pal.sun);
+    this.skyUniforms.uSunDir.value.set(x, y, z).normalize();
+    if (this.groundApronMat) {
+      this.groundApronMat.color.set(pal.ground);
     }
+
+    const activeEnv = this.environments.get(preset);
+    if (activeEnv) {
+      this.scene.environment = activeEnv;
+      this.scene.environmentIntensity = preset === "dusk" ? 0.42 : preset === "golden" ? 0.65 : 0.72;
+    }
+
+    const facadeGlowBoost = preset === "dusk" ? 2.85 : preset === "golden" ? 1.85 : preset === "morning" ? 0.65 : 0.35;
+    this.glowMaterials.forEach((m) => {
+      m.emissiveIntensity = facadeGlowBoost;
+    });
 
     // Boost warm indoor lights at Dusk / Golden hour
     const indoorBoost = preset === "dusk" ? 1.7 : preset === "golden" ? 1.35 : 0.9;
     this.interiorLights.forEach((l) => {
       l.intensity = indoorBoost;
     });
+    this.renderer.shadowMap.needsUpdate = true;
   }
 
   public setInteriorTheme(theme: InteriorTheme) {
@@ -2244,6 +2245,17 @@ export class AranyaWebGLScene {
     if (this.skyDome.material instanceof THREE.Material) {
       this.skyDome.material.dispose();
     }
+    this.dracoLoader.dispose();
+    this.environments.forEach((tex) => tex.dispose());
+    this.environments.clear();
+    this.glbGeometries.forEach((geom) => {
+      geom.disposeBoundsTree?.();
+      geom.dispose();
+    });
+    this.glbGeometries.clear();
+    this.glbMaterials.forEach((mat) => mat.dispose());
+    this.glbMaterials.clear();
+    this.groundApronMat?.dispose();
     this.envRT.dispose();
     this.textures.dispose();
     Object.values(this.mats).forEach((m) => m.dispose());

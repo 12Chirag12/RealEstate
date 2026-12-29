@@ -17,5 +17,5 @@ npm-debug.log*
 *.jpg
 *.gltf
 
-*.blend
+*.blend*
 *.glb
