@@ -52,7 +52,7 @@ export function ApartmentMiniMap({
 
   return (
     <div
-      className="hud-glass-dark pointer-events-auto w-full max-w-[225px] rounded-none p-3 text-white"
+      className="hud-glass-dark pointer-events-auto w-full rounded-none p-2.5 text-white"
       aria-label="Interactive apartment floor plan mini-map"
     >
       <div className="mb-2 flex items-center justify-between">

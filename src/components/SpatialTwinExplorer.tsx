@@ -972,9 +972,11 @@ export function SpatialTwinExplorer({
                   <span className="hidden sm:inline">Settings</span>
                 </summary>
                 <div className="showroom-settings-panel">
-                  <label>
+                  <label htmlFor="showroom-quality">
                     Graphics quality
                     <select
+                      id="showroom-quality"
+                      name="graphicsQuality"
                       value={quality}
                       onChange={(event) => setQuality(event.target.value as GraphicsQuality)}
                     >
@@ -1058,6 +1060,7 @@ export function SpatialTwinExplorer({
                 <label htmlFor="showroom-floor">Floor level</label>
                 <select
                   id="showroom-floor"
+                  name="floorLevel"
                   value={floor}
                   onChange={(event) => selectView(1, flat, Number(event.target.value))}
                 >
@@ -1156,9 +1159,11 @@ export function SpatialTwinExplorer({
                     <dd>{formatINR(activeResidence.priceLakhs)}</dd>
                   </div>
                 </dl>
-                <label className="showroom-finish">
+                <label className="showroom-finish" htmlFor="showroom-finish">
                   <span>Interior package</span>
                   <select
+                    id="showroom-finish"
+                    name="interiorPackage"
                     value={interiorTheme}
                     onChange={(event) => setInteriorTheme(event.target.value as InteriorTheme)}
                   >

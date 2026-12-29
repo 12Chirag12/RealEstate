@@ -901,12 +901,15 @@ export class AranyaWebGLScene {
             part.castShadow = true;
             part.receiveShadow = true;
             if (key === "sedan" && part.material instanceof THREE.MeshStandardMaterial) {
+              const matName = part.material.name.toLowerCase();
               const col = part.material.color;
-              // Replace bright cyan/cartoon car paint with luxury dark obsidian metallic coat
-              if (col.b > 0.5 && col.r < 0.45) {
-                part.material.color.set("#1f242c");
+              // Strip pastel baseColorTexture on body panels so sedans render in metallic obsidian coat
+              if (matName.includes("body") || (col.b > 0.5 && col.r < 0.45)) {
+                part.material.map = null;
+                part.material.color.set("#1f232b");
                 part.material.metalness = 0.78;
-                part.material.roughness = 0.22;
+                part.material.roughness = 0.24;
+                part.material.needsUpdate = true;
               }
             }
           }
@@ -1286,12 +1289,12 @@ export class AranyaWebGLScene {
     const neighborGlass = new THREE.MeshStandardMaterial({ color: "#2d3948", roughness: 0.25, metalness: 0.65 });
     const band = new THREE.MeshStandardMaterial({ color: "#bfb7aa", roughness: 0.78 });
     const contextTowers: [number, number, number, number, number][] = [
-      [-48, 12, 12, 19, 12],
-      [-52, -24, 15, 28, 13],
-      [48, -22, 14, 32, 13],
-      [50, 18, 12, 22, 12],
-      [-14, -52, 18, 24, 12],
-      [22, -56, 15, 30, 12],
+      [-58, 16, 12, 22, 12],
+      [-64, -28, 14, 30, 12],
+      [58, -26, 14, 34, 12],
+      [60, 20, 12, 24, 12],
+      [-16, -62, 16, 26, 12],
+      [24, -64, 14, 32, 12],
     ];
     for (const [x, z, width, height, depth] of contextTowers) {
       this.addBox(this.siteGroup, x, -0.32, z, width, height, depth, neighborStone, { castShadow: false });
@@ -1312,9 +1315,9 @@ export class AranyaWebGLScene {
     this.surfaceMaps.push(grassMap);
     const terrainMaterial = new THREE.MeshStandardMaterial({
       map: grassMap,
-      color: "#697159",
-      roughness: 0.96,
-      envMapIntensity: 0.2,
+      color: "#868f71",
+      roughness: 0.94,
+      envMapIntensity: 0.52,
     });
     const terrain = new THREE.PlaneGeometry(420, 420, 48, 48);
     terrain.rotateX(-Math.PI / 2);
@@ -2354,8 +2357,10 @@ export class AranyaWebGLScene {
     // Show photographic HDRI sky clouds directly as background (e.g. Image 2 sunset HDRI) once loaded
     if (outdoorHdr && this.renderMode !== "blueprint") {
       this.scene.background = outdoorHdr;
+      this.scene.backgroundRotation.set(0, key === "golden" ? 2.55 : 0.4, 0);
       this.scene.backgroundBlurriness = indoor ? 0.04 : 0;
-      this.scene.backgroundIntensity = key === "dusk" ? 0.92 : key === "golden" ? 1.05 : 0.96;
+      this.scene.backgroundIntensity =
+        key === "dusk" ? 0.28 : key === "golden" ? 0.46 : key === "morning" ? 0.62 : 0.72;
       this.skyDome.visible = false;
     } else {
       this.scene.background = new THREE.Color(light.horizon);
@@ -2363,9 +2368,9 @@ export class AranyaWebGLScene {
     }
 
     if (this.scene.fog instanceof THREE.Fog) {
-      this.scene.fog.color.set(light.horizon);
-      this.scene.fog.near = indoor ? 120 : 108;
-      this.scene.fog.far = 310;
+      this.scene.fog.color.set(key === "dusk" ? "#1e273d" : light.horizon);
+      this.scene.fog.near = indoor ? 120 : 102;
+      this.scene.fog.far = 245;
     }
     this.skyUniforms.uSunDir.value.copy(offset);
     this.skyUniforms.uSkyTop.value.set(light.sky);
@@ -2437,9 +2442,9 @@ export class AranyaWebGLScene {
     > = {
       aerial: {
         az: 0.62,
-        el: 0.165,
+        el: 0.08,
         dist: this.overviewDistance(),
-        target: new THREE.Vector3(0, 18.8, 0),
+        target: new THREE.Vector3(0, 21.8, 0),
       },
       podium: {
         az: 0.28,
@@ -2595,9 +2600,9 @@ export class AranyaWebGLScene {
     let destDist: number;
 
     if (mode === 0) {
-      destTarget = new THREE.Vector3(0, 18.8, 0);
+      destTarget = new THREE.Vector3(0, 21.8, 0);
       destAz = 0.62;
-      destEl = 0.165;
+      destEl = 0.08;
       destDist = this.overviewDistance();
     } else if (mode === 1) {
       destTarget = new THREE.Vector3(0, floorY + 0.5, 0);
@@ -2793,7 +2798,7 @@ export class AranyaWebGLScene {
   }
 
   private overviewDistance() {
-    return 66 * Math.max(1, 0.92 / this.camera.aspect);
+    return 78 * Math.max(1, 0.96 / this.camera.aspect);
   }
 
   private updateOrbitCamera(dtSec: number) {
