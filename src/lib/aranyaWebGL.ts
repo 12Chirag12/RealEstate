@@ -8,6 +8,7 @@ import { HDRLoader } from "three/examples/jsm/loaders/HDRLoader.js";
 import { EffectComposer } from "three/examples/jsm/postprocessing/EffectComposer.js";
 import { OutputPass } from "three/examples/jsm/postprocessing/OutputPass.js";
 import { SMAAPass } from "three/examples/jsm/postprocessing/SMAAPass.js";
+import { UnrealBloomPass } from "three/examples/jsm/postprocessing/UnrealBloomPass.js";
 import { N8AOPass } from "n8ao";
 
 THREE.BufferGeometry.prototype.computeBoundsTree = computeBoundsTree;
@@ -130,6 +131,7 @@ export class AranyaWebGLScene {
   private renderer: THREE.WebGLRenderer;
   private composer: EffectComposer | null = null;
   private n8aoPass: N8AOPass | null = null;
+  private bloomPass: UnrealBloomPass | null = null;
   private smaaPass: SMAAPass | null = null;
   private scene: THREE.Scene;
   private camera: THREE.PerspectiveCamera;
@@ -142,7 +144,10 @@ export class AranyaWebGLScene {
     uCloudTint: { value: THREE.Color };
     uSunColor: { value: THREE.Color };
     uSunDir: { value: THREE.Vector3 };
+    uTime: { value: number };
   };
+  private windUniforms = { uTime: { value: 0 } };
+  private siteGrassTextures: THREE.Texture[] = [];
   private sunLight: THREE.DirectionalLight;
   private hemiLight: THREE.HemisphereLight;
   private fillLight: THREE.DirectionalLight;
@@ -285,6 +290,7 @@ export class AranyaWebGLScene {
       uCloudTint: { value: new THREE.Color("#ffffff") },
       uSunColor: { value: new THREE.Color("#fff5df") },
       uSunDir: { value: new THREE.Vector3(-0.4, 0.5, 0.7).normalize() },
+      uTime: { value: 0 },
     };
     this.skyDome = new THREE.Mesh(
       new THREE.SphereGeometry(285, 36, 24),
@@ -307,6 +313,7 @@ export class AranyaWebGLScene {
           uniform vec3 uCloudTint;
           uniform vec3 uSunColor;
           uniform vec3 uSunDir;
+          uniform float uTime;
           varying vec3 vDir;
 
           float hash21(vec2 p) {
@@ -336,7 +343,9 @@ export class AranyaWebGLScene {
             col += uSunColor * (pow(sunAmt, 5.0) * 0.25 + pow(sunAmt, 36.0) * 0.35 + pow(sunAmt, 240.0) * 0.7);
             if (dir.y > 0.02) {
               vec2 uv = dir.xz / (dir.y + 0.18);
-              float d = smoothstep(0.45, 0.82, fbm(uv * 0.45) * 0.66 + fbm(uv * 1.1) * 0.44);
+              vec2 drift1 = vec2(uTime * 0.0085, uTime * 0.0032);
+              vec2 drift2 = vec2(uTime * 0.014, -uTime * 0.004);
+              float d = smoothstep(0.45, 0.82, fbm(uv * 0.45 + drift1) * 0.66 + fbm(uv * 1.1 + drift2) * 0.44);
               vec3 cCol = mix(uSkyMid * 0.96, uCloudTint, 0.65) + uSunColor * pow(sunAmt, 3.5) * 0.22;
               col = mix(col, cCol, d * smoothstep(0.02, 0.18, dir.y) * 0.65);
             }
@@ -573,8 +582,38 @@ export class AranyaWebGLScene {
       this.scene.add(fg);
     }
 
-    this.groundApronMat = new THREE.MeshStandardMaterial({ color: "#dfe5ee", roughness: 0.96, metalness: 0.0 });
-    const apron = new THREE.Mesh(new THREE.CircleGeometry(240, 48), this.groundApronMat);
+    const maxAniso = Math.min(8, this.renderer.capabilities.getMaxAnisotropy());
+    const texLoader = new THREE.TextureLoader();
+    const prepGroundTex = (url: string, isSRGB: boolean) => {
+      const t = texLoader.load(url);
+      t.wrapS = THREE.RepeatWrapping;
+      t.wrapT = THREE.RepeatWrapping;
+      t.repeat.set(46, 46);
+      t.anisotropy = maxAniso;
+      if (isSRGB) t.colorSpace = THREE.SRGBColorSpace;
+      this.siteGrassTextures.push(t);
+      return t;
+    };
+    const gDiff = prepGroundTex("/grass_ground_diff.jpg", true);
+    const gNor = prepGroundTex("/grass_ground_nor_gl.jpg", false);
+    const gArm = prepGroundTex("/grass_ground_arm.jpg", false);
+
+    this.groundApronMat = new THREE.MeshStandardMaterial({
+      color: "#e6ece2",
+      map: gDiff,
+      normalMap: gNor,
+      normalScale: new THREE.Vector2(0.85, 0.85),
+      roughnessMap: gArm,
+      aoMap: gArm,
+      aoMapIntensity: 0.72,
+      roughness: 0.96,
+      metalness: 0.0,
+    });
+    const apronGeo = new THREE.CircleGeometry(240, 48);
+    if (apronGeo.attributes.uv) {
+      apronGeo.setAttribute("uv1", apronGeo.attributes.uv);
+    }
+    const apron = new THREE.Mesh(apronGeo, this.groundApronMat);
     apron.rotation.x = -Math.PI / 2;
     apron.position.y = -0.35;
     apron.receiveShadow = true;
@@ -611,19 +650,23 @@ export class AranyaWebGLScene {
       n8ao.configuration.gammaCorrection = false;
       n8ao.configuration.halfRes = true;
 
+      const bloomPass = new UnrealBloomPass(new THREE.Vector2(w, h), 0.14, 0.36, 1.12);
       const outputPass = new OutputPass();
       const smaaPass = new SMAAPass();
 
       composer.addPass(n8ao);
+      composer.addPass(bloomPass);
       composer.addPass(outputPass);
       composer.addPass(smaaPass);
 
       this.composer = composer;
       this.n8aoPass = n8ao;
+      this.bloomPass = bloomPass;
       this.smaaPass = smaaPass;
     } catch {
       this.composer = null;
       this.n8aoPass = null;
+      this.bloomPass = null;
       this.smaaPass = null;
     }
   }
@@ -913,6 +956,7 @@ export class AranyaWebGLScene {
             obj.geometry.computeBoundsTree?.();
           }
 
+          const maxAniso = Math.min(8, this.renderer.capabilities.getMaxAnisotropy());
           const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
           let isGlassOrWater = false;
           let isGlow = false;
@@ -921,19 +965,82 @@ export class AranyaWebGLScene {
             if (!(mat instanceof THREE.Material)) continue;
             this.glbMaterials.add(mat);
             const mName = mat.name || "";
-            if (mName.includes("Glass") || mName.includes("Water") || mName.includes("window_glass")) {
+
+            if (mat instanceof THREE.MeshStandardMaterial) {
+              for (const tex of [
+                mat.map,
+                mat.normalMap,
+                mat.roughnessMap,
+                mat.metalnessMap,
+                mat.aoMap,
+                mat.emissiveMap,
+              ]) {
+                if (tex) {
+                  tex.anisotropy = maxAniso;
+                  tex.needsUpdate = true;
+                }
+              }
+            }
+
+            if (mName.includes("Water") && mat instanceof THREE.MeshStandardMaterial) {
+              isGlassOrWater = true;
+              mat.transparent = true;
+              mat.depthWrite = false;
+              mat.color.set("#0d94b8");
+              mat.roughness = 0.08;
+              mat.metalness = 0.14;
+              mat.opacity = 0.86;
+              mat.envMapIntensity = 2.05;
+              mat.normalMap = this.textures.poolTex;
+              mat.normalScale.set(0.55, 0.55);
+              mat.bumpMap = this.textures.poolTex;
+              mat.bumpScale = 0.04;
+              mat.needsUpdate = true;
+            } else if (mName.includes("Glass") || mName.includes("window_glass")) {
               isGlassOrWater = true;
               mat.transparent = true;
               mat.depthWrite = false;
               if (mat instanceof THREE.MeshStandardMaterial) {
-                mat.envMapIntensity = 1.35;
+                const isCurtain = mName.includes("LowE_CurtainGlass");
+                mat.opacity = isCurtain ? 0.28 : 0.34;
+                mat.roughness = 0.04;
+                mat.metalness = 0.14;
+                mat.envMapIntensity = 2.1;
+                mat.needsUpdate = true;
               }
             }
-            if (mName.includes("Glow") && mat instanceof THREE.MeshStandardMaterial) {
+
+            if ((mName.includes("Glow") || mName.includes("bulb")) && mat instanceof THREE.MeshStandardMaterial) {
               isGlow = true;
               if (!this.glowMaterials.includes(mat)) {
                 this.glowMaterials.push(mat);
               }
+            }
+
+            const lowName = mName.toLowerCase();
+            if (
+              (lowName.includes("palm") || lowName.includes("shrub") || lowName.includes("fern")) &&
+              !mat.userData.windPatched
+            ) {
+              mat.userData.windPatched = true;
+              const isPalm = lowName.includes("palm");
+              mat.onBeforeCompile = (shader) => {
+                shader.uniforms.uWindTime = this.windUniforms.uTime;
+                shader.vertexShader = `uniform float uWindTime;\n${shader.vertexShader}`.replace(
+                  "#include <begin_vertex>",
+                  `
+                  #include <begin_vertex>
+                  float swayMask = smoothstep(${isPalm ? "1.1" : "0.18"}, ${isPalm ? "4.6" : "1.1"}, position.y);
+                  vec4 wp = modelMatrix * vec4(transformed, 1.0);
+                  float phase = wp.x * 0.45 + wp.z * 0.38;
+                  float gust = sin(uWindTime * 1.45 + phase) * 0.045 + cos(uWindTime * 2.2 + phase * 1.7) * 0.018;
+                  transformed.x += gust * swayMask * ${isPalm ? "1.8" : "0.9"};
+                  transformed.z += cos(uWindTime * 1.25 + phase * 1.1) * 0.028 * swayMask;
+                  `
+                );
+              };
+              mat.customProgramCacheKey = () => (isPalm ? "aranya_wind_palm" : "aranya_wind_foliage");
+              mat.needsUpdate = true;
             }
           }
 
@@ -1639,10 +1746,10 @@ export class AranyaWebGLScene {
     this.renderer.toneMappingExposure = preset === "dusk" ? 0.94 : preset === "golden" ? 1.04 : 1.0;
 
     const palette: Record<SolarPresetKey, { top: string; mid: string; horizon: string; cloud: string; sun: string; ground: string }> = {
-      morning: { top: "#7ba7cf", mid: "#d7e0eb", horizon: "#f4efe6", cloud: "#ffffff", sun: "#ffdfb4", ground: "#cad2c6" },
-      noon: { top: "#7eb0de", mid: "#dce8f7", horizon: "#f3f6fc", cloud: "#ffffff", sun: "#fff5df", ground: "#dfe5ee" },
-      golden: { top: "#42526a", mid: "#9e8170", horizon: "#f2bb77", cloud: "#ffd6a0", sun: "#ffbe73", ground: "#545b48" },
-      dusk: { top: "#101729", mid: "#232c44", horizon: "#364059", cloud: "#414a63", sun: "#96b0f0", ground: "#232934" },
+      morning: { top: "#7ba7cf", mid: "#d7e0eb", horizon: "#f4efe6", cloud: "#ffffff", sun: "#ffdfb4", ground: "#d6dfd2" },
+      noon: { top: "#7eb0de", mid: "#dce8f7", horizon: "#f3f6fc", cloud: "#ffffff", sun: "#fff5df", ground: "#e8eee4" },
+      golden: { top: "#42526a", mid: "#9e8170", horizon: "#f2bb77", cloud: "#ffd6a0", sun: "#ffbe73", ground: "#bea888" },
+      dusk: { top: "#101729", mid: "#232c44", horizon: "#364059", cloud: "#414a63", sun: "#96b0f0", ground: "#4c5664" },
     };
     const pal = palette[preset];
     this.scene.background = new THREE.Color(pal.horizon);
@@ -1657,6 +1764,9 @@ export class AranyaWebGLScene {
     this.skyUniforms.uSunDir.value.set(x, y, z).normalize();
     if (this.groundApronMat) {
       this.groundApronMat.color.set(pal.ground);
+    }
+    if (this.bloomPass) {
+      this.bloomPass.strength = preset === "dusk" ? 0.24 : preset === "golden" ? 0.20 : 0.13;
     }
 
     const activeEnv = this.environments.get(preset);
@@ -2171,6 +2281,9 @@ export class AranyaWebGLScene {
 
       const dtSec = Math.min(0.05, (now - this.lastFrameTime) / 1000);
       this.lastFrameTime = now;
+      const elapsedSec = now * 0.001;
+      this.skyUniforms.uTime.value = elapsedSec;
+      this.windUniforms.uTime.value = elapsedSec;
 
       // Animate lap pool shimmer
       this.textures.poolTex.offset.y = (this.textures.poolTex.offset.y + dtSec * 0.045) % 1;
@@ -2214,6 +2327,7 @@ export class AranyaWebGLScene {
     this.renderer.setSize(w, h, false);
     this.composer?.setSize(w, h);
     this.n8aoPass?.setSize(w, h);
+    this.bloomPass?.setSize(w, h);
     this.smaaPass?.setSize(w, h);
   }
 
@@ -2236,7 +2350,10 @@ export class AranyaWebGLScene {
     });
     this.gltfAssets.clear();
     this.n8aoPass?.dispose();
+    this.bloomPass?.dispose();
     this.composer?.dispose();
+    this.siteGrassTextures.forEach((t) => t.dispose());
+    this.siteGrassTextures = [];
     this.floorHighlightMesh.geometry.dispose();
     if (this.floorHighlightMesh.material instanceof THREE.Material) {
       this.floorHighlightMesh.material.dispose();
