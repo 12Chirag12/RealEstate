@@ -36,7 +36,7 @@ import {
 
 export { SUN_PRESETS };
 
-export type BlockCameraAngle = "aerial" | "podium" | "pool" | "roof";
+export type BlockCameraAngle = "aerial" | "podium" | "pool" | "roof" | "reference";
 export type InteriorTheme = "oak-sage" | "marble-charcoal" | "coastal-travertine";
 
 type GlbAssetKey =
@@ -223,6 +223,7 @@ export class AranyaWebGLScene {
   private hoverUnit = 0;
   private renderMode: RenderMode = "arch";
   private spin = false;
+  private isReferenceView = false;
 
   private orbit: OrbitState = {
     azimuth: 0.48,
@@ -562,7 +563,7 @@ export class AranyaWebGLScene {
     this.scene.add(this.fillLight);
 
     // Highlight ring for hovered/selected floor in Full Block mode
-    const ringGeo = new THREE.BoxGeometry(25.2, 0.38, 21.2);
+    const ringGeo = new THREE.BoxGeometry(25.95, 0.30, 18.35);
     const ringMat = new THREE.MeshBasicMaterial({
       color: "#2563eb",
       transparent: true,
@@ -930,7 +931,12 @@ export class AranyaWebGLScene {
       this.scene.environmentIntensity = preset === "dusk" ? 0.55 : preset === "golden" ? 1.15 : 1.35;
       this.scene.background = tex;
       this.scene.backgroundBlurriness = 0.005;
-      this.scene.backgroundIntensity = preset === "dusk" ? 0.72 : preset === "golden" ? 1.05 : 1.08;
+      this.scene.backgroundIntensity = preset === "dusk" ? 0.72 : preset === "golden" ? 1.05 : 1.02;
+      if ("environmentRotation" in this.scene && "backgroundRotation" in this.scene) {
+        const yaw = preset === "noon" ? 0.35 : 0.0;
+        this.scene.environmentRotation.y = yaw;
+        this.scene.backgroundRotation.y = yaw;
+      }
       this.skyDome.visible = false;
     } else {
       this.skyDome.visible = true;
@@ -1030,12 +1036,12 @@ export class AranyaWebGLScene {
         };
 
         const isExcluded = (x: number, z: number) => {
-          if (Math.abs(x) < 22.2 && Math.abs(z) < 17.2) return true; // Site plinth footprint
-          if (z > 20.6 && z < 31.2) return true; // Boulevard road & curbs
+          if (Math.abs(x) < 22.5 && Math.abs(z) < 17.5) return true; // Site plinth footprint
+          if (Math.abs(x) < 58 && z > 10.5 && z < 42.0) return true; // Compound fence, sidewalk, curb & front asphalt boulevard
           if (x > 26.8 && x < 35.4) return true; // East side street & curbs
           const dx = x;
           const dz = z - 16.8;
-          if (dx * dx + dz * dz < 17.6 * 17.6) return true; // Entry porte-cochère cobble apron
+          if (dx * dx + dz * dz < 18.0 * 18.0) return true; // Entry porte-cochère apron
           return false;
         };
 
@@ -1149,20 +1155,21 @@ export class AranyaWebGLScene {
               mat.needsUpdate = true;
             } else if (mName.includes("Glass") || mName.includes("window_glass")) {
               isGlassOrWater = true;
-              const isCurtain = mName.includes("LowE_CurtainGlass");
+              const isDoor = mName.includes("Glass_Door") || mName.includes("LowE_CurtainGlass");
+              const isLobby = mName.includes("Glass_Lobby");
               if (mat instanceof THREE.MeshStandardMaterial) {
                 const phys = new THREE.MeshPhysicalMaterial({
                   name: mat.name,
-                  color: isCurtain ? "#6a95b5" : "#9dc0d4",
-                  roughness: 0.025,
-                  metalness: isCurtain ? 0.24 : 0.14,
+                  color: isDoor ? "#141b22" : isLobby ? "#1e262b" : "#6b91a8",
+                  roughness: isDoor ? 0.045 : 0.035,
+                  metalness: isDoor ? 0.14 : isLobby ? 0.10 : 0.08,
                   clearcoat: 1.0,
-                  clearcoatRoughness: 0.02,
-                  ior: 1.54,
-                  reflectivity: 1.0,
-                  envMapIntensity: isCurtain ? 2.65 : 2.2,
+                  clearcoatRoughness: 0.025,
+                  ior: 1.52,
+                  reflectivity: 0.85,
+                  envMapIntensity: isDoor ? 1.35 : isLobby ? 1.20 : 1.28,
                   transparent: true,
-                  opacity: isCurtain ? 0.44 : 0.40,
+                  opacity: isDoor ? 0.56 : isLobby ? 0.30 : 0.28,
                   depthWrite: false,
                 });
                 obj.material = phys;
@@ -1170,7 +1177,7 @@ export class AranyaWebGLScene {
               }
             }
 
-            if ((mName.includes("Glow") || mName.includes("bulb")) && mat instanceof THREE.MeshStandardMaterial) {
+            if ((mName.includes("Glow") || mName.includes("bulb") || mName.includes("Warm_Light")) && mat instanceof THREE.MeshStandardMaterial) {
               isGlow = true;
               if (!this.glowMaterials.includes(mat)) {
                 this.glowMaterials.push(mat);
@@ -1277,23 +1284,46 @@ export class AranyaWebGLScene {
 
   private createPerimeterCanopyBelt(siteNode: THREE.Object3D) {
     const shrubSrc = siteNode.getObjectByName("Shrub_0");
-    if (!(shrubSrc instanceof THREE.Mesh) || !shrubSrc.geometry) return;
+    let canopyGeo: THREE.BufferGeometry;
+    let srcMat: THREE.Material;
 
-    // Extract single lush deciduous leaf cluster normalized to local height
-    const rawGeo = shrubSrc.geometry;
-    rawGeo.computeBoundingBox();
-    const bb = rawGeo.boundingBox ?? new THREE.Box3();
-    const sizeY = Math.max(0.2, bb.max.y - bb.min.y);
-    const center = new THREE.Vector3();
-    bb.getCenter(center);
+    if (shrubSrc instanceof THREE.Mesh && shrubSrc.geometry) {
+      const rawGeo = shrubSrc.geometry;
+      rawGeo.computeBoundingBox();
+      const bb = rawGeo.boundingBox ?? new THREE.Box3();
+      const sizeY = Math.max(0.2, bb.max.y - bb.min.y);
+      const center = new THREE.Vector3();
+      bb.getCenter(center);
 
-    const canopyGeo = rawGeo.clone();
-    canopyGeo.translate(-center.x, -bb.min.y, -center.z);
-    canopyGeo.scale(1 / sizeY, 1 / sizeY, 1 / sizeY);
+      canopyGeo = rawGeo.clone();
+      canopyGeo.translate(-center.x, -bb.min.y, -center.z);
+      canopyGeo.scale(1 / sizeY, 1 / sizeY, 1 / sizeY);
+      const m = Array.isArray(shrubSrc.material) ? shrubSrc.material[0] : shrubSrc.material;
+      srcMat = m instanceof THREE.Material ? m : new THREE.MeshStandardMaterial({ color: "#3b592c", roughness: 0.85 });
+    } else {
+      // Multi-lobe organic foliage crown cluster (deformed vertices to avoid hard low-poly look)
+      const baseSphere = new THREE.DodecahedronGeometry(0.54, 2);
+      const pos = baseSphere.attributes.position;
+      const v = new THREE.Vector3();
+      for (let i = 0; i < pos.count; i++) {
+        v.fromBufferAttribute(pos, i);
+        const ripple =
+          1.0 +
+          0.16 * Math.sin(v.x * 7.5 + v.z * 5.2) +
+          0.12 * Math.cos(v.y * 8.1 - v.x * 4.7);
+        v.multiplyScalar(ripple);
+        pos.setXYZ(i, v.x, v.y * 0.78 + 0.48, v.z);
+      }
+      baseSphere.computeVertexNormals();
+      canopyGeo = baseSphere;
+      srcMat = new THREE.MeshStandardMaterial({
+        color: "#334d26",
+        roughness: 0.88,
+        metalness: 0.0,
+      });
+      this.glbMaterials.add(srcMat);
+    }
     this.glbGeometries.add(canopyGeo);
-
-    const srcMat = Array.isArray(shrubSrc.material) ? shrubSrc.material[0] : shrubSrc.material;
-    if (!(srcMat instanceof THREE.Material)) return;
 
     const trunkGeo = new THREE.CylinderGeometry(0.16, 0.30, 1.0, 7);
     trunkGeo.translate(0, 0.5, 0);
@@ -1305,7 +1335,7 @@ export class AranyaWebGLScene {
     this.glbGeometries.add(trunkGeo);
     this.glbMaterials.add(trunkMat);
 
-    // Seeded deterministic PRNG for dense, organic Image #1 & #2 perimeter forest belt
+    // Seeded deterministic PRNG for dense flanking & rear tropical tree belt (strictly clear of front street & sightline!)
     let seed = 442917;
     const rand = () => {
       seed = (seed * 1664525 + 1013904223) >>> 0;
@@ -1313,23 +1343,9 @@ export class AranyaWebGLScene {
     };
 
     const isBlocked = (x: number, z: number) => {
-      if (Math.abs(x) < 28 && Math.abs(z) < 24) return true; // Main Aranya site plinth & pool
-      if (z > 19.5 && z < 32.5) return true; // Main Boulevard + curbs
+      if (Math.abs(x) < 15.5 && Math.abs(z) < 15.5) return true; // Main Aranya tower footprint
+      if (z > 10.5 && Math.abs(x) < 62) return true; // Keep compound fence frontage, sidewalk, checkered curb, street & camera corridor clear!
       if (x > 26.5 && x < 36.8) return true; // East street + curbs
-      const dx = x;
-      const dz = z - 17.5;
-      if (dx * dx + dz * dz < 20.5 * 20.5) return true; // Forecourt entry plaza
-      // Avoid context tower centers
-      for (const [cx, cz] of [
-        [-88, -42],
-        [-124, 8],
-        [92, -36],
-        [128, 14],
-        [-52, -96],
-        [44, -104],
-      ]) {
-        if (Math.abs(x - cx) < 17 && Math.abs(z - cz) < 15) return true;
-      }
       return false;
     };
 
@@ -2021,8 +2037,8 @@ export class AranyaWebGLScene {
       }
     }
 
-    // Highlight active/hovered floor ring in Full Block mode
-    if (isFullBlock) {
+    // Highlight active/hovered floor ring in Full Block mode (hidden in clean reference/capture framing)
+    if (isFullBlock && !this.isReferenceView) {
       const targetFloor = this.hoverFloor || this.activeFloor;
       this.floorHighlightMesh.visible = true;
       this.floorHighlightMesh.position.y =
@@ -2134,24 +2150,29 @@ export class AranyaWebGLScene {
     this.hoveredWaypointId = roomId;
   }
 
-  public focusBlockAngle(angle: BlockCameraAngle) {
+  public focusBlockAngle(angle: BlockCameraAngle, immediate = false) {
     if (this.mode !== 0) return;
+    this.isReferenceView = angle === "reference";
+    this.camera.fov = this.isReferenceView ? 42.06 : 42;
+    this.camera.updateProjectionMatrix();
+    this.syncVisibility();
+
     const mobile = typeof window !== "undefined" && window.innerWidth < 1024;
     const presets: Record<
       BlockCameraAngle,
       { az: number; el: number; dist: number; target: THREE.Vector3 }
     > = {
       aerial: {
-        az: 0.48,
-        el: 0.16,
+        az: 0.42,
+        el: 0.14,
         dist: mobile ? 72 : 62,
-        target: new THREE.Vector3(0, 23.0, 0),
+        target: new THREE.Vector3(0, 22.8, 0),
       },
       podium: {
-        az: 0.28,
-        el: 0.16,
-        dist: mobile ? 38 : 30,
-        target: new THREE.Vector3(0, 3.2, 10.5),
+        az: 0.24,
+        el: 0.12,
+        dist: mobile ? 36 : 29,
+        target: new THREE.Vector3(-1.2, 3.2, 12.5),
       },
       pool: {
         az: 1.48,
@@ -2165,6 +2186,12 @@ export class AranyaWebGLScene {
         dist: mobile ? 36 : 29,
         target: new THREE.Vector3(0, FLOOR_BASE_Y + 12 * FLOOR_HEIGHT + 1.5, 0),
       },
+      reference: {
+        az: 0.205,
+        el: 0.0,
+        dist: 82.0,
+        target: new THREE.Vector3(1.65, 11.4, 0),
+      },
     };
     const p = presets[angle];
     let toAz = p.az;
@@ -2173,6 +2200,17 @@ export class AranyaWebGLScene {
     while (toAz - fromAz < -Math.PI) toAz += Math.PI * 2;
 
     this.spin = false;
+    if (immediate) {
+      this.orbitTransition = null;
+      this.orbit = {
+        azimuth: toAz,
+        elevation: p.el,
+        distance: p.dist,
+        target: p.target.clone(),
+      };
+      this.updateOrbitCamera(0);
+      return;
+    }
     this.orbitTransition = {
       startTime: performance.now(),
       duration: 760,
@@ -2218,6 +2256,9 @@ export class AranyaWebGLScene {
     this.mode = mode;
     this.activeFloor = floor;
     this.activeUnit = unit;
+    if (mode !== 0) {
+      this.isReferenceView = false;
+    }
 
     if (mode === 3) {
       this.camera.fov = 62;
@@ -2473,10 +2514,13 @@ export class AranyaWebGLScene {
     this.camera.position.set(cx, cy, cz);
     this.camera.lookAt(target);
 
-    // Subtle left screen offset on desktop Mode 0 so floating headline stays crisp next to Tower A
-    if (desktop && this.mode === 0) {
-      const w = this.canvas.clientWidth || 1200;
-      const h = this.canvas.clientHeight || 800;
+    // Subtle left screen offset on desktop Mode 0 (unless tilt-shift reference framing is active)
+    const w = this.canvas.clientWidth || 1200;
+    const h = this.canvas.clientHeight || 800;
+    if (this.isReferenceView && this.mode === 0) {
+      const refDim = Math.max(w, h);
+      this.camera.setViewOffset(w, h, 0.048 * refDim, -0.172 * refDim, w, h);
+    } else if (desktop && this.mode === 0) {
       this.camera.setViewOffset(w, h, -w * 0.08, 0, w, h);
     } else {
       this.camera.clearViewOffset();
