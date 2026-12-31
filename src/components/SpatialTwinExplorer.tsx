@@ -426,12 +426,12 @@ export function SpatialTwinExplorer({
     window.addEventListener("keyup", onKeyUp);
     window.addEventListener("blur", () => engine.clearInputs());
 
-    // Wheel zooms only when cursor is over 3D building/engaged in orbit modes
+    // Wheel zooms strictly when the mouse cursor is directly over the building
     const onCanvasWheel = (e: WheelEvent) => {
       const st = stateRef.current;
       if (st.mode === 3) return;
       const hit = engine.hitTest(e.clientX, e.clientY);
-      if (!st.zoomEngaged && !hit.onModel && !document.fullscreenElement) return;
+      if (!hit.onModel) return;
       e.preventDefault();
       leaveTour();
       const factor = Math.exp(-Math.max(-160, Math.min(160, e.deltaY)) * 0.0014);
@@ -594,13 +594,9 @@ export function SpatialTwinExplorer({
             leaveTour();
 
             const hit = engine.hitTest(e.clientX, e.clientY);
-            if (hit.onModel && stateRef.current.mode !== 3) {
-              stateRef.current.zoomEngaged = true;
-              setZoomActive(true);
-            } else {
-              stateRef.current.zoomEngaged = false;
-              setZoomActive(false);
-            }
+            stateRef.current.overBuilding = hit.onModel;
+            stateRef.current.zoomEngaged = false;
+            setZoomActive(hit.onModel);
 
             if (document.pointerLockElement !== canvas) {
               canvas.setPointerCapture(e.pointerId);
@@ -641,7 +637,7 @@ export function SpatialTwinExplorer({
               const hit = engine.hitTest(e.clientX, e.clientY);
               if (st.overBuilding !== hit.onModel) {
                 st.overBuilding = hit.onModel;
-                setZoomActive(st.zoomEngaged || hit.onModel);
+                setZoomActive(hit.onModel);
               }
               if (st.mode === 0) {
                 if (st.hoverFloor !== hit.floor) {
@@ -685,7 +681,8 @@ export function SpatialTwinExplorer({
           }}
           onPointerLeave={() => {
             stateRef.current.overBuilding = false;
-            setZoomActive(stateRef.current.zoomEngaged);
+            stateRef.current.zoomEngaged = false;
+            setZoomActive(false);
             setHoverFloor(0);
             setHoverUnit(0);
             webglRef.current?.setHover(0, 0);
@@ -973,20 +970,50 @@ export function SpatialTwinExplorer({
               className="pointer-events-none hidden lg:absolute lg:bottom-24 lg:left-8 lg:z-[4] lg:flex lg:max-w-[350px] lg:flex-col"
             >
               <div className="mb-3 inline-flex w-fit items-center gap-2">
-                <span className="h-2 w-2 animate-pulse rounded-full bg-[#2563eb] shadow-[0_0_8px_#2563eb]" />
-                <span className="font-mono-tech text-[10.5px] font-semibold uppercase tracking-[0.18em] text-[#2563eb]">
+                <span
+                  className={`h-2 w-2 animate-pulse rounded-full ${
+                    renderMode === "blueprint"
+                      ? "bg-[#2563eb] shadow-[0_0_8px_#2563eb]"
+                      : "bg-[#38bdf8] shadow-[0_0_8px_#38bdf8]"
+                  }`}
+                />
+                <span
+                  className={`font-mono-tech text-[10.5px] font-semibold uppercase tracking-[0.18em] ${
+                    renderMode === "blueprint"
+                      ? "text-[#2563eb]"
+                      : "text-[#bae6fd] [text-shadow:0_1px_8px_rgba(11,18,34,0.75)]"
+                  }`}
+                >
                   Tower A · Palghar · 12 Levels
                 </span>
               </div>
 
-              <h1 className="text-[48px] font-bold leading-[0.96] tracking-[-0.04em] text-[#0b1222] xl:text-[56px]">
+              <h1
+                className={`text-[48px] font-bold leading-[0.96] tracking-[-0.04em] xl:text-[56px] ${
+                  renderMode === "blueprint"
+                    ? "text-[#0b1222]"
+                    : "text-white [text-shadow:0_4px_20px_rgba(11,18,34,0.7)]"
+                }`}
+              >
                 Aranya
-                <span className="font-serif-display block bg-gradient-to-r from-[#2563eb] via-[#0284c7] to-[#06b6d4] bg-clip-text font-normal italic text-transparent">
+                <span
+                  className={`font-serif-display block font-normal italic ${
+                    renderMode === "blueprint"
+                      ? "bg-gradient-to-r from-[#2563eb] via-[#0284c7] to-[#06b6d4] bg-clip-text text-transparent"
+                      : "text-[#7dd3fc] [text-shadow:0_4px_20px_rgba(11,18,34,0.7)]"
+                  }`}
+                >
                   Residences
                 </span>
               </h1>
 
-              <p className="mt-3.5 text-[13.5px] leading-relaxed text-[#475569]">
+              <p
+                className={`mt-3.5 text-[13.5px] leading-relaxed ${
+                  renderMode === "blueprint"
+                    ? "text-[#475569]"
+                    : "text-white/90 [text-shadow:0_2px_12px_rgba(11,18,34,0.75)]"
+                }`}
+              >
                 Orbit the coastal block in real time, slice any floorplate, or step inside a furnished 2 BHK suite.
               </p>
 

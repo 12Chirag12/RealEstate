@@ -9,6 +9,9 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@takram/three-atmosphere": "^0.19.1",
+    "@takram/three-clouds": "^0.7.6",
+    "@takram/three-geospatial": "^0.9.1",
     "@types/three": "^0.188.0",
     "@vis.gl/react-google-maps": "^1.10.2",
     "framer-motion": "^15.0.3",
