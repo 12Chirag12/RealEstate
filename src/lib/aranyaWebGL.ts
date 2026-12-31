@@ -1418,6 +1418,31 @@ export class AranyaWebGLScene {
     this.siteGroup.add(trunks);
     this.siteGroup.add(treeCrowns);
     this.siteGroup.add(bushes);
+
+    // Subtle understated low-rise residential context buildings flanking rear tree belt (matching Palghar / reference horizon depth)
+    const ctxMat = new THREE.MeshStandardMaterial({ color: "#e0ddd4", roughness: 0.9, metalness: 0.0 });
+    const ctxWinMat = new THREE.MeshStandardMaterial({ color: "#3d474d", roughness: 0.35, metalness: 0.1 });
+    this.glbMaterials.add(ctxMat);
+    this.glbMaterials.add(ctxWinMat);
+
+    for (const [bx, bz, bw, bh, bd] of [
+      [-31, -18, 12.5, 13.5, 9.0],
+      [30, -15, 11.2, 11.8, 8.5],
+    ]) {
+      const geo = new THREE.BoxGeometry(bw, bh, bd);
+      this.glbGeometries.add(geo);
+      const bldg = new THREE.Mesh(geo, ctxMat);
+      bldg.position.set(bx, bh * 0.5 - 0.35, bz);
+      bldg.receiveShadow = true;
+      for (let fl = 2.2; fl < bh - 1.5; fl += 2.8) {
+        const wGeo = new THREE.BoxGeometry(bw + 0.1, 0.95, bd * 0.72);
+        this.glbGeometries.add(wGeo);
+        const wm = new THREE.Mesh(wGeo, ctxWinMat);
+        wm.position.set(0, fl - bh * 0.5, 0);
+        bldg.add(wm);
+      }
+      this.siteGroup.add(bldg);
+    }
   }
 
   private clearGroup(group: THREE.Group) {

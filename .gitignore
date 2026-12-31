@@ -20,3 +20,18 @@ npm-debug.log*
 *.blend*
 *.glb
 *.hdr
+
+# Required runtime 3D assets under public/
+!public/models/aranya_building.glb
+!public/aranya-daylight.hdr
+!public/aranya-morning.hdr
+!public/aranya-golden.hdr
+!public/aranya-night.hdr
+!public/aranya-interior.hdr
+!public/grass_ground_diff.jpg
+!public/grass_ground_nor_gl.jpg
+!public/grass_ground_arm.jpg
+!public/models/*/
+!public/models/**/*.gltf
+!public/models/**/*.bin
+!public/models/**/textures/*.jpg
