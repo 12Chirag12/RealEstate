@@ -25,9 +25,9 @@ export const SUN_PRESETS: Record<SolarPresetKey, SunPreset> = {
     shortLabel: "Morning",
   },
   noon: {
-    a: -0.89,
-    e: 0.827,
-    tint: [1.0, 1.0, 1.0],
+    a: 0.58,
+    e: 0.64,
+    tint: [1.04, 0.99, 0.93],
     label: "11:30 Daylight",
     shortLabel: "Daylight",
   },

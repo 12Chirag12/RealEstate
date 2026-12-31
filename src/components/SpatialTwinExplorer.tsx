@@ -313,6 +313,15 @@ export function SpatialTwinExplorer({
     engine.setRenderMode(renderMode);
     engine.setView(0, stateRef.current.floor, 1, { immediate: true });
 
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("ref") === "1") {
+      setHudHidden(true);
+      setSpin(false);
+      stateRef.current.spin = false;
+      setBlockAngle("reference");
+      engine.focusBlockAngle("reference", true);
+    }
+
     engine.onOrbitChange = ({ azimuth, zoom }) => {
       if (needleRef.current) {
         needleRef.current.style.transform = `rotate(${-azimuth}rad)`;
