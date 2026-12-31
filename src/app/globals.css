@@ -49,6 +49,11 @@
   background: radial-gradient(ellipse at 54% 46%, #ffffff 0%, #f6f8fc 54%, #e9eef6 100%);
 }
 
+.ref-capture header,
+.ref-capture [aria-label="Show HUD controls (H)"] {
+  display: none !important;
+}
+
 /* True 3D Perspective Floor Grid */
 .spatial-floor-grid {
   background-image:

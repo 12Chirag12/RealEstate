@@ -56,16 +56,16 @@ type GlbAssetKey =
 const GLTF_URLS: Record<GlbAssetKey, string> = {
   sofa: "/models/sofa_03/sofa_03_1k.gltf",
   coffeeTable: "/models/coffee_table_round_01/coffee_table_round_01_1k.gltf",
-  modernCoffeeTable: "/models/modern_coffee_table_02/modern_coffee_table_02_1k.gltf",
+  modernCoffeeTable: "/models/coffee_table_round_01/coffee_table_round_01_1k.gltf",
   diningChair: "/models/dining_chair_02/dining_chair_02_1k.gltf",
   chandelier: "/models/modern_ceiling_lamp_01/modern_ceiling_lamp_01_1k.gltf",
   armchair: "/models/modern_arm_chair_01/modern_arm_chair_01_1k.gltf",
-  loungeChair: "/models/mid_century_lounge_chair/mid_century_lounge_chair_1k.gltf",
-  cabinet: "/models/modern_wooden_cabinet/modern_wooden_cabinet_1k.gltf",
-  throwPillows: "/models/throw_pillows_01/throw_pillows_01_1k.gltf",
+  loungeChair: "/models/modern_arm_chair_01/modern_arm_chair_01_1k.gltf",
+  cabinet: "/models/coffee_table_round_01/coffee_table_round_01_1k.gltf",
+  throwPillows: "/models/sofa_03/sofa_03_1k.gltf",
   plant: "/models/potted_plant_02/potted_plant_02_1k.gltf",
-  plantBushy: "/models/potted_plant_04/potted_plant_04_1k.gltf",
-  roundSideTable: "/models/round_wooden_table_01/round_wooden_table_01_1k.gltf",
+  plantBushy: "/models/potted_plant_02/potted_plant_02_1k.gltf",
+  roundSideTable: "/models/coffee_table_round_01/coffee_table_round_01_1k.gltf",
 };
 
 export interface WalkTelemetry {
@@ -265,7 +265,7 @@ export class AranyaWebGLScene {
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.autoUpdate = false;
-    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    this.renderer.shadowMap.type = THREE.PCFShadowMap;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 0.96;
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -1301,24 +1301,83 @@ export class AranyaWebGLScene {
       const m = Array.isArray(shrubSrc.material) ? shrubSrc.material[0] : shrubSrc.material;
       srcMat = m instanceof THREE.Material ? m : new THREE.MeshStandardMaterial({ color: "#3b592c", roughness: 0.85 });
     } else {
-      // Multi-lobe organic foliage crown cluster (deformed vertices to avoid hard low-poly look)
-      const baseSphere = new THREE.DodecahedronGeometry(0.54, 2);
-      const pos = baseSphere.attributes.position;
-      const v = new THREE.Vector3();
-      for (let i = 0; i < pos.count; i++) {
-        v.fromBufferAttribute(pos, i);
-        const ripple =
-          1.0 +
-          0.16 * Math.sin(v.x * 7.5 + v.z * 5.2) +
-          0.12 * Math.cos(v.y * 8.1 - v.x * 4.7);
-        v.multiplyScalar(ripple);
-        pos.setXYZ(i, v.x, v.y * 0.78 + 0.48, v.z);
+      // Feathered multi-plane botanical leaf-spray crown (eliminates faceted dodecahedron blobs!)
+      const leafCanvas = document.createElement("canvas");
+      leafCanvas.width = 256;
+      leafCanvas.height = 256;
+      const ctx = leafCanvas.getContext("2d");
+      if (ctx) {
+        ctx.clearRect(0, 0, 256, 256);
+        let lSeed = 7731;
+        const lRand = () => {
+          lSeed = (lSeed * 1664525 + 1013904223) >>> 0;
+          return lSeed / 4294967296;
+        };
+        const greens = ["#243d18", "#2f4e20", "#3a5c27", "#486b31", "#577a3c"];
+        for (let k = 0; k < 210; k++) {
+          const ang = lRand() * Math.PI * 2;
+          const dist = Math.pow(lRand(), 0.6) * 102;
+          const cx = 128 + Math.cos(ang) * dist;
+          const cy = 132 + Math.sin(ang) * dist * 0.88 - 8;
+          const rx = 10 + lRand() * 14;
+          const ry = 5 + lRand() * 7;
+          ctx.save();
+          ctx.translate(cx, cy);
+          ctx.rotate(lRand() * Math.PI);
+          ctx.fillStyle = greens[k % greens.length];
+          ctx.beginPath();
+          ctx.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
       }
-      baseSphere.computeVertexNormals();
-      canopyGeo = baseSphere;
+      const leafTex = new THREE.CanvasTexture(leafCanvas);
+      leafTex.colorSpace = THREE.SRGBColorSpace;
+      this.siteGrassTextures.push(leafTex);
+
+      // Combine 5 intersecting angled cards into a dense 3D leafy crown mesh
+      const cardPositions: number[] = [];
+      const cardNormals: number[] = [];
+      const cardUvs: number[] = [];
+      const cardIndices: number[] = [];
+      let vOffset = 0;
+      const addCard = (ry: number, tilt: number, sx: number, sy: number, py: number) => {
+        const g = new THREE.PlaneGeometry(sx, sy);
+        g.rotateX(tilt);
+        g.rotateY(ry);
+        g.translate(0, py, 0);
+        const p = g.attributes.position;
+        const n = g.attributes.normal;
+        const u = g.attributes.uv;
+        const idx = g.index!;
+        for (let i = 0; i < p.count; i++) {
+          cardPositions.push(p.getX(i), p.getY(i), p.getZ(i));
+          cardNormals.push(n.getX(i), n.getY(i), n.getZ(i));
+          cardUvs.push(u.getX(i), u.getY(i));
+        }
+        for (let i = 0; i < idx.count; i++) {
+          cardIndices.push(idx.getX(i) + vOffset);
+        }
+        vOffset += p.count;
+        g.dispose();
+      };
+      addCard(0, 0.12, 1.15, 0.98, 0.48);
+      addCard(Math.PI / 3, -0.1, 1.15, 0.98, 0.48);
+      addCard((2 * Math.PI) / 3, 0.08, 1.15, 0.98, 0.48);
+      addCard(Math.PI / 6, Math.PI / 3, 1.05, 0.92, 0.56);
+      addCard(-Math.PI / 6, -Math.PI / 3, 1.05, 0.92, 0.56);
+
+      canopyGeo = new THREE.BufferGeometry();
+      canopyGeo.setAttribute("position", new THREE.Float32BufferAttribute(cardPositions, 3));
+      canopyGeo.setAttribute("normal", new THREE.Float32BufferAttribute(cardNormals, 3));
+      canopyGeo.setAttribute("uv", new THREE.Float32BufferAttribute(cardUvs, 2));
+      canopyGeo.setIndex(cardIndices);
+
       srcMat = new THREE.MeshStandardMaterial({
-        color: "#334d26",
-        roughness: 0.88,
+        map: leafTex,
+        alphaTest: 0.4,
+        side: THREE.DoubleSide,
+        roughness: 0.84,
         metalness: 0.0,
       });
       this.glbMaterials.add(srcMat);
@@ -1335,7 +1394,7 @@ export class AranyaWebGLScene {
     this.glbGeometries.add(trunkGeo);
     this.glbMaterials.add(trunkMat);
 
-    // Seeded deterministic PRNG for dense flanking & rear tropical tree belt (strictly clear of front street & sightline!)
+    // Seeded deterministic PRNG for dense flanking, rear & distant coastal tree belt (keeps immediate front compound/camera clear!)
     let seed = 442917;
     const rand = () => {
       seed = (seed * 1664525 + 1013904223) >>> 0;
@@ -1343,14 +1402,14 @@ export class AranyaWebGLScene {
     };
 
     const isBlocked = (x: number, z: number) => {
-      if (Math.abs(x) < 15.5 && Math.abs(z) < 15.5) return true; // Main Aranya tower footprint
-      if (z > 10.5 && Math.abs(x) < 62) return true; // Keep compound fence frontage, sidewalk, checkered curb, street & camera corridor clear!
-      if (x > 26.5 && x < 36.8) return true; // East street + curbs
+      if (Math.abs(x) < 16.0 && Math.abs(z) < 16.0) return true; // Main Aranya tower footprint
+      if (z > 10.5 && z < 98.0 && Math.abs(x) < 54) return true; // Keep compound fence frontage, sidewalk, street & portrait camera clear!
+      if (x > 26.5 && x < 36.8 && z > 0 && z < 98) return true;
       return false;
     };
 
-    const treeCount = 240;
-    const bushCount = 260;
+    const treeCount = 320;
+    const bushCount = 280;
     const trunks = new THREE.InstancedMesh(trunkGeo, trunkMat, treeCount);
     const treeCrowns = new THREE.InstancedMesh(canopyGeo, srcMat, treeCount);
     const bushes = new THREE.InstancedMesh(canopyGeo, srcMat, bushCount);
@@ -1364,18 +1423,17 @@ export class AranyaWebGLScene {
     const dummy = new THREE.Object3D();
     let tPlaced = 0;
     let tries = 0;
-    while (tPlaced < treeCount && tries < treeCount * 10) {
+    while (tPlaced < treeCount && tries < treeCount * 12) {
       tries++;
       const angle = rand() * Math.PI * 2;
-      // Concentrate thick forest arc behind & flanking the property, plus boulevard avenues
-      const r = 34 + Math.pow(rand(), 0.72) * 112;
+      const r = 28 + Math.pow(rand(), 0.72) * 145;
       const x = Math.cos(angle) * r;
       const z = Math.sin(angle) * r;
       if (isBlocked(x, z)) continue;
 
       const totalH = 6.2 + rand() * 5.8;
       const trunkH = totalH * 0.42;
-      const crownW = totalH * (0.72 + rand() * 0.25);
+      const crownW = totalH * (0.76 + rand() * 0.28);
 
       dummy.position.set(x, -0.35, z);
       dummy.rotation.set(0, rand() * Math.PI * 2, 0);
@@ -1383,8 +1441,8 @@ export class AranyaWebGLScene {
       dummy.updateMatrix();
       trunks.setMatrixAt(tPlaced, dummy.matrix);
 
-      dummy.position.set(x, -0.35 + trunkH * 0.76, z);
-      dummy.scale.set(crownW, totalH * 0.74, crownW);
+      dummy.position.set(x, -0.35 + trunkH * 0.74, z);
+      dummy.scale.set(crownW, totalH * 0.76, crownW);
       dummy.updateMatrix();
       treeCrowns.setMatrixAt(tPlaced, dummy.matrix);
       tPlaced++;
@@ -1396,18 +1454,18 @@ export class AranyaWebGLScene {
 
     let bPlaced = 0;
     tries = 0;
-    while (bPlaced < bushCount && tries < bushCount * 10) {
+    while (bPlaced < bushCount && tries < bushCount * 12) {
       tries++;
       const angle = rand() * Math.PI * 2;
-      const r = 24 + Math.pow(rand(), 0.75) * 90;
+      const r = 24 + Math.pow(rand(), 0.75) * 115;
       const x = Math.cos(angle) * r;
       const z = Math.sin(angle) * r;
       if (isBlocked(x, z)) continue;
 
-      const h = 1.4 + rand() * 2.1;
+      const h = 1.6 + rand() * 2.2;
       dummy.position.set(x, -0.35, z);
       dummy.rotation.set(0, rand() * Math.PI * 2, 0);
-      dummy.scale.set(h * 1.35, h, h * 1.35);
+      dummy.scale.set(h * 1.4, h, h * 1.4);
       dummy.updateMatrix();
       bushes.setMatrixAt(bPlaced, dummy.matrix);
       bPlaced++;
@@ -1419,23 +1477,25 @@ export class AranyaWebGLScene {
     this.siteGroup.add(treeCrowns);
     this.siteGroup.add(bushes);
 
-    // Subtle understated low-rise residential context buildings flanking rear tree belt (matching Palghar / reference horizon depth)
-    const ctxMat = new THREE.MeshStandardMaterial({ color: "#e0ddd4", roughness: 0.9, metalness: 0.0 });
+    // Subtle distant low-rise coastal residential skyline past the tree canopy (far enough not to crowd portrait or cutaway!)
+    const ctxMat = new THREE.MeshStandardMaterial({ color: "#ddd9ce", roughness: 0.9, metalness: 0.0 });
     const ctxWinMat = new THREE.MeshStandardMaterial({ color: "#3d474d", roughness: 0.35, metalness: 0.1 });
     this.glbMaterials.add(ctxMat);
     this.glbMaterials.add(ctxWinMat);
 
     for (const [bx, bz, bw, bh, bd] of [
-      [-31, -18, 12.5, 13.5, 9.0],
-      [30, -15, 11.2, 11.8, 8.5],
+      [-64, -36, 15.0, 14.5, 10.0],
+      [62, -32, 14.0, 13.0, 9.5],
+      [-56, 118, 16.0, 15.5, 10.5],
+      [48, 126, 15.0, 14.0, 10.0],
     ]) {
       const geo = new THREE.BoxGeometry(bw, bh, bd);
       this.glbGeometries.add(geo);
       const bldg = new THREE.Mesh(geo, ctxMat);
       bldg.position.set(bx, bh * 0.5 - 0.35, bz);
       bldg.receiveShadow = true;
-      for (let fl = 2.2; fl < bh - 1.5; fl += 2.8) {
-        const wGeo = new THREE.BoxGeometry(bw + 0.1, 0.95, bd * 0.72);
+      for (let fl = 2.4; fl < bh - 1.5; fl += 3.0) {
+        const wGeo = new THREE.BoxGeometry(bw + 0.12, 1.05, bd * 0.72);
         this.glbGeometries.add(wGeo);
         const wm = new THREE.Mesh(wGeo, ctxWinMat);
         wm.position.set(0, fl - bh * 0.5, 0);
@@ -2188,10 +2248,10 @@ export class AranyaWebGLScene {
       { az: number; el: number; dist: number; target: THREE.Vector3 }
     > = {
       aerial: {
-        az: 0.42,
-        el: 0.14,
-        dist: mobile ? 72 : 62,
-        target: new THREE.Vector3(0, 22.8, 0),
+        az: 0.36,
+        el: 0.10,
+        dist: mobile ? 90 : 75,
+        target: new THREE.Vector3(0, mobile ? 20.5 : 22.0, 0),
       },
       podium: {
         az: 0.24,
@@ -2212,10 +2272,10 @@ export class AranyaWebGLScene {
         target: new THREE.Vector3(0, FLOOR_BASE_Y + 12 * FLOOR_HEIGHT + 1.5, 0),
       },
       reference: {
-        az: 0.205,
+        az: 0.195,
         el: 0.0,
-        dist: 76.8,
-        target: new THREE.Vector3(1.85, 12.0, 0),
+        dist: 84.5,
+        target: new THREE.Vector3(0.45, 13.8, 0),
       },
     };
     const p = presets[angle];
@@ -2325,10 +2385,11 @@ export class AranyaWebGLScene {
     let destDist: number;
 
     if (mode === 0) {
-      destTarget = new THREE.Vector3(0, 23.0, 0);
-      destAz = 0.48;
-      destEl = 0.16;
-      destDist = typeof window !== "undefined" && window.innerWidth < 1024 ? 72 : 62;
+      const mobile = typeof window !== "undefined" && window.innerWidth < 1024;
+      destTarget = new THREE.Vector3(0, mobile ? 20.5 : 22.0, 0);
+      destAz = 0.36;
+      destEl = 0.10;
+      destDist = mobile ? 90 : 75;
     } else if (mode === 1) {
       destTarget = new THREE.Vector3(0, floorY + 0.5, 0);
       destAz = 0.25;
@@ -2544,7 +2605,7 @@ export class AranyaWebGLScene {
     const h = this.canvas.clientHeight || 800;
     if (this.isReferenceView && this.mode === 0) {
       const refDim = Math.max(w, h);
-      this.camera.setViewOffset(w, h, 0.055 * refDim, -0.158 * refDim, w, h);
+      this.camera.setViewOffset(w, h, 0.012 * refDim, -0.145 * refDim, w, h);
     } else if (desktop && this.mode === 0) {
       this.camera.setViewOffset(w, h, -w * 0.08, 0, w, h);
     } else {

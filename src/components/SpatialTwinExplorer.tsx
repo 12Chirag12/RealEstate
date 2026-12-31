@@ -315,6 +315,7 @@ export function SpatialTwinExplorer({
 
     const params = new URLSearchParams(window.location.search);
     if (params.get("ref") === "1") {
+      document.documentElement.classList.add("ref-capture");
       setHudHidden(true);
       setSpin(false);
       stateRef.current.spin = false;
@@ -787,13 +788,13 @@ export function SpatialTwinExplorer({
             initial={{ opacity: 0, y: -12 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
-            className="pointer-events-none absolute left-4 right-4 top-[78px] z-[6] flex items-center justify-between gap-2 lg:left-6 lg:right-6 lg:top-[82px]"
+            className="pointer-events-none absolute left-3 right-3 top-[74px] z-[6] flex items-center justify-between gap-1.5 sm:left-4 sm:right-4 sm:top-[78px] sm:gap-2 lg:left-6 lg:right-6 lg:top-[82px]"
           >
           {/* Left: 4-Stage Navigation Switcher */}
           <div
             role="group"
             aria-label="Simulation stage"
-            className="hud-glass-dark pointer-events-auto inline-flex items-center gap-0.5 rounded-full p-1"
+            className="hud-glass-dark pointer-events-auto inline-flex min-w-0 items-center gap-0.5 rounded-full p-1"
           >
             {MODE_LABELS.map((item) => {
               const active = mode === item.id;
@@ -812,7 +813,7 @@ export function SpatialTwinExplorer({
                     leaveTour();
                     navigateTo(item.id, flat, floor, item.id === 3 ? "living" : undefined);
                   }}
-                  className={`relative inline-flex items-center gap-1.5 rounded-full px-2.5 py-1.5 text-[11px] font-semibold transition-colors sm:px-3.5 sm:text-xs ${
+                  className={`relative inline-flex items-center gap-1 rounded-full px-2 py-1 text-[10.5px] font-semibold transition-colors sm:gap-1.5 sm:px-3.5 sm:py-1.5 sm:text-xs ${
                     active ? "text-[#0b1222]" : "text-slate-300 hover:text-white"
                   }`}
                 >
@@ -959,7 +960,7 @@ export function SpatialTwinExplorer({
               onClick={toggleFullscreen}
               aria-label={isFullscreen ? "Exit fullscreen" : "Enter fullscreen"}
               title={isFullscreen ? "Exit fullscreen" : "Enter fullscreen"}
-              className="hud-glass-dark inline-flex h-[36px] w-[36px] items-center justify-center rounded-full text-white hover:border-white/30"
+              className="hud-glass-dark hidden h-[36px] w-[36px] items-center justify-center rounded-full text-white hover:border-white/30 sm:inline-flex"
             >
               {isFullscreen ? <Minimize2 className="h-4 w-4" /> : <Maximize2 className="h-4 w-4" />}
             </button>
