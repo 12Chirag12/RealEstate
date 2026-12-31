@@ -2214,8 +2214,8 @@ export class AranyaWebGLScene {
       reference: {
         az: 0.205,
         el: 0.0,
-        dist: 82.0,
-        target: new THREE.Vector3(1.65, 11.4, 0),
+        dist: 76.8,
+        target: new THREE.Vector3(1.85, 12.0, 0),
       },
     };
     const p = presets[angle];
@@ -2544,7 +2544,7 @@ export class AranyaWebGLScene {
     const h = this.canvas.clientHeight || 800;
     if (this.isReferenceView && this.mode === 0) {
       const refDim = Math.max(w, h);
-      this.camera.setViewOffset(w, h, 0.048 * refDim, -0.172 * refDim, w, h);
+      this.camera.setViewOffset(w, h, 0.055 * refDim, -0.158 * refDim, w, h);
     } else if (desktop && this.mode === 0) {
       this.camera.setViewOffset(w, h, -w * 0.08, 0, w, h);
     } else {
